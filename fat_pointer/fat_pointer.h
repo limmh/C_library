@@ -11,7 +11,7 @@ extern "C" {
 /** @brief opaque fat pointer */
 typedef struct fat_pointer_type_
 {
-	size_t do_not_access_directly[4];
+	size_t do_not_access_directly[5];
 } fat_pointer_type_;
 
 /** @brief For type annotation, 'element_type' is the type of each element being referenced */
@@ -20,7 +20,7 @@ typedef struct fat_pointer_type_
 /** @brief opaque fat pointer for immutable data */
 typedef struct immutable_fat_pointer_type_
 {
-	size_t do_not_access_directly[4];
+	size_t do_not_access_directly[5];
 } immutable_fat_pointer_type_;
 
 /** @brief For type annotation, 'element_type' is the type of each element being referenced */
@@ -43,37 +43,74 @@ typedef enum fat_pointer_error_type
 	fat_pointer_error_too_many_elements_to_remove
 } fat_pointer_error_type;
 
-/** @brief Debug info */
+/**
+ * @brief Debug info
+ *
+ * Errors and additional debug info:
+ * 1.  fat_pointer_error_none: no additional info (info_1 == 0, info_2 == 0)
+ * 2.  fat_pointer_error_null_pointer_exception: no additional info
+ * 3.  fat_pointer_error_no_pointer: no additional info
+ * 4.  fat_pointer_error_incorrect_capacity: info_1 == capacity, info_2 == number of valid elements
+ * 5.  fat_pointer_error_incorrect_element_size: info_1 == element size
+ * 6.  fat_pointer_error_index_out_of_range: info_1 == index, info_2 == number of valid elements
+ * 7.  fat_pointer_error_element_size_mismatch: info_1 == internal element size, info_2 == external element size
+ * 8.  fat_pointer_error_addition_overflow_detected: info_1 == operand 1, info_2 == operand 2
+ * 9.  fat_pointer_error_multiplication_overflow_detected: info_1 == operand 1, info_2 == operand 2
+ * 10. fat_pointer_error_no_source_elements: no additional info
+ * 11. fat_pointer_error_no_enough_capacity: info_1 == final number of elements, info_2 == capacity
+ * 12. fat_pointer_error_too_many_elements_to_remove: info_1 == number of elements to remove, info_2 == number of elements available
+ */
 typedef struct fat_pointer_debug_info_type
 {
-	const char *file_name;
+	void *user_data; /* optional, can be NULL (the user data of the interface) */
+	const char *file_name; /* source file which called the function */
 	size_t info_1;
 	size_t info_2;
-	int line_number;
+	int line_number; /* line number in the source file which called the function */
 	fat_pointer_error_type error;
 } fat_pointer_debug_info_type;
 
-/** @brief Error reporting handler type */
-typedef void (*fat_pointer_error_reporting_handler_type)(fat_pointer_debug_info_type);
-
 /**
- * @brief Sets an error reporting handler. If no error reporting handler is set, the default report handler is used.
- * @param [in] error_reporting_handler Function pointer to a custom error reporting handler
- * @return fat_pointer_error_reporting_handler_type The previous error reporting handler
+ * @brief Error reporting handler type
+ * @param [in] debug_info Debug information (the pointer is valid only during the call)
  */
-fat_pointer_error_reporting_handler_type
-fat_pointer_set_report_handler(fat_pointer_error_reporting_handler_type error_reporting_handler);
-
-/** @brief Exception handler type */
-typedef void (*fat_pointer_exception_handler_type)(fat_pointer_error_type);
+typedef void (*fat_pointer_error_reporting_handler_type)(const fat_pointer_debug_info_type *debug_info);
 
 /**
- * @brief Sets an exception handler. There is no exception handler by default.
- * @param [in] exception_handler Function pointer to a custom exception handler
- * @return fat_pointer_exception_handler_type The previous exception handler
-*/
-fat_pointer_exception_handler_type
-fat_pointer_set_exception_handler(fat_pointer_exception_handler_type exception_handler);
+ * @brief Exception handler type
+ * @param [in] debug_info Debug information (the pointer is valid only during the call)
+ */
+typedef void (*fat_pointer_exception_handler_type)(const fat_pointer_debug_info_type *debug_info);
+
+/**
+ * @brief Fat pointer interface type
+ *
+ * An interface decides how the errors detected by the fat pointers which refer to it are reported and handled.
+ * When an error is detected, the error reporter is called first and then the exception handler.
+ * Functions which have no valid value to return (creating a fat pointer and accessing an element)
+ * terminate the program if the exception handler returns or if there is no exception handler.
+ * A handler may leave the function by other means, e.g. longjmp.
+ *
+ * The interface MUST have a longer lifetime than every fat pointer (including copies) which refers to it.
+ */
+typedef struct fat_pointer_interface_type
+{
+	fat_pointer_exception_handler_type exception_handler; /* optional, can be NULL */
+	fat_pointer_error_reporting_handler_type error_reporter; /* optional, can be NULL */
+	void *user_data; /* optional, can be NULL, passed to the handlers via the debug info */
+} fat_pointer_interface_type;
+
+/**
+ * @brief The default error reporting function, which writes a description of the error to stdout
+ * @param [in] debug_info Debug information
+ */
+void fat_pointer_default_error_reporter(const fat_pointer_debug_info_type *debug_info);
+
+/**
+ * @brief Returns the default fat pointer interface (default error reporter, no exception handler, no user data)
+ * @return const fat_pointer_interface_type * A pointer to the default interface object
+ */
+const fat_pointer_interface_type *fat_pointer_default_interface(void);
 
 /**
  * @brief Creates an opaque fat pointer from a non-owning pointer and other parameters.
@@ -81,12 +118,14 @@ fat_pointer_set_exception_handler(fat_pointer_exception_handler_type exception_h
  * @param [in] capacity The maximum number of elements allowed (MUST NOT exceed the actual number of elements)
  * @param [in] initial_size The initial length (MUST NOT exceed the capacity)
  * @param [in] element_size The size of each element (MUST NOT be zero)
+ * @param [in] fatptr_interface The interface used by the fat pointer. If it is NULL, the default interface is used.
+ *             The interface MUST have a longer lifetime than the fat pointer.
  * @param [in] file_name The name or path of the source file which calls the function, For debugging purpose.
  * @param [in] line_number The line number of the source file at which the function is called. For debugging purpose.
  * @return fat_pointer_type_ An opaque fat pointer of type fat_pointer_type_.
  */
 fat_pointer_type_
-fat_pointer_create_(void *ptr, size_t capacity, size_t initial_size, size_t element_size, const char *file_name, int line_number);
+fat_pointer_create_(void *ptr, size_t capacity, size_t initial_size, size_t element_size, const fat_pointer_interface_type *fatptr_interface, const char *file_name, int line_number);
 
 /**
  * @brief Macro to create an opaque fat pointer from a non-owning pointer and other parameters
@@ -97,7 +136,19 @@ fat_pointer_create_(void *ptr, size_t capacity, size_t initial_size, size_t elem
  * @return fat_pointer_type_ An opaque fat pointer of type fat_pointer_type_.
  */
 #define fat_pointer_create(type, ptr, capacity, initial_length) \
-	( assert(sizeof(type) == sizeof(*(ptr))), fat_pointer_create_(ptr, capacity, initial_length, sizeof(type), __FILE__, __LINE__) )
+	( assert(sizeof(type) == sizeof(*(ptr))), fat_pointer_create_(ptr, capacity, initial_length, sizeof(type), fat_pointer_default_interface(), __FILE__, __LINE__) )
+
+/**
+ * @brief Macro to create an opaque fat pointer which uses a custom interface
+ * @param [in] type Type of each element
+ * @param [in] ptr The non-owning pointer (MUST NOT be NULL)
+ * @param [in] capacity The maximum number of elements allowed (MUST NOT exceed the actual number of elements)
+ * @param [in] initial_length The initial length (MUST NOT exceed the capacity)
+ * @param [in] fatptr_interface An instance of fat pointer interface (NOT a pointer), which MUST have a longer lifetime than the fat pointer
+ * @return fat_pointer_type_ An opaque fat pointer of type fat_pointer_type_.
+ */
+#define fat_pointer_create_with_interface(type, ptr, capacity, initial_length, fatptr_interface) \
+	( assert(sizeof(type) == sizeof(*(ptr))), fat_pointer_create_(ptr, capacity, initial_length, sizeof(type), &(fatptr_interface), __FILE__, __LINE__) )
 
 /**
  * @brief Creates an opaque fat pointer from a non-owning pointer and other parameters.
@@ -105,12 +156,14 @@ fat_pointer_create_(void *ptr, size_t capacity, size_t initial_size, size_t elem
  * @param [in] capacity The maximum number of elements allowed (MUST NOT exceed the actual number of elements)
  * @param [in] initial_size The initial length (MUST NOT exceed the capacity)
  * @param [in] element_size The size of each element (MUST NOT be zero)
+ * @param [in] fatptr_interface The interface used by the fat pointer. If it is NULL, the default interface is used.
+ *             The interface MUST have a longer lifetime than the fat pointer.
  * @param [in] file_name The name or path of the source file which calls the function, For debugging purpose.
  * @param [in] line_number The line number of the source file at which the function is called. For debugging purpose.
  * @return immutable_fat_pointer_type_ An immutable opaque fat pointer of type immutable_fat_pointer_type_.
  */
 immutable_fat_pointer_type_
-immutable_fat_pointer_create_(const void* ptr, size_t capacity, size_t initial_size, size_t element_size, const char* file_name, int line_number);
+immutable_fat_pointer_create_(const void* ptr, size_t capacity, size_t initial_size, size_t element_size, const fat_pointer_interface_type *fatptr_interface, const char* file_name, int line_number);
 
 /**
  * @brief Macro to create an immutable opaque fat pointer from a non-owning pointer and other parameters
@@ -121,7 +174,19 @@ immutable_fat_pointer_create_(const void* ptr, size_t capacity, size_t initial_s
  * @return immutable_fat_pointer_type_ An immutable opaque fat pointer of type immutable_fat_pointer_type_.
  */
 #define immutable_fat_pointer_create(type, ptr, capacity, initial_length) \
-	( assert(sizeof(type) == sizeof(*(ptr))), immutable_fat_pointer_create_(ptr, capacity, initial_length, sizeof(type), __FILE__, __LINE__) )
+	( assert(sizeof(type) == sizeof(*(ptr))), immutable_fat_pointer_create_(ptr, capacity, initial_length, sizeof(type), fat_pointer_default_interface(), __FILE__, __LINE__) )
+
+/**
+ * @brief Macro to create an immutable opaque fat pointer which uses a custom interface
+ * @param [in] type Type of each element
+ * @param [in] ptr The non-owning pointer (MUST NOT be NULL)
+ * @param [in] capacity The maximum number of elements allowed (MUST NOT exceed the actual number of elements)
+ * @param [in] initial_length The initial length (MUST NOT exceed the capacity)
+ * @param [in] fatptr_interface An instance of fat pointer interface (NOT a pointer), which MUST have a longer lifetime than the fat pointer
+ * @return immutable_fat_pointer_type_ An immutable opaque fat pointer of type immutable_fat_pointer_type_.
+ */
+#define immutable_fat_pointer_create_with_interface(type, ptr, capacity, initial_length, fatptr_interface) \
+	( assert(sizeof(type) == sizeof(*(ptr))), immutable_fat_pointer_create_(ptr, capacity, initial_length, sizeof(type), &(fatptr_interface), __FILE__, __LINE__) )
 
 /**
  * @brief Destroys a fat pointer without modifying the data it references.
@@ -522,6 +587,13 @@ fat_pointer_resize_(
  */
 #define fat_pointer_resize(fatptr, new_size) \
 	fat_pointer_resize_(&(fatptr), new_size, __FILE__, __LINE__)
+
+/**
+ * @brief Obtains the interface used by a fat pointer
+ * @param [in] fatptr Opaque fat pointer (MUST NOT be NULL)
+ * @return const dynamic_array_interface_type* Pointer to the interface
+ */
+const fat_pointer_interface_type* fat_pointer_get_interface(const fat_pointer_type_* fatptr);
 
 #ifdef __cplusplus
 }

@@ -30,6 +30,7 @@ typedef enum dynamic_array_error_type
 /** @brief Dynamic array debug info type */
 typedef struct dynamic_array_debug_info_type
 {
+	void* user_data; /* optional, can be NULL */
 	const char *file_name; /* application source file */
 	const char *library_file_name; /* library source file */
 	size_t info_1;
@@ -45,18 +46,13 @@ typedef struct dynamic_array_debug_info_type
 typedef struct dynamic_array_interface_type
 {
 	allocator_type allocator;
-	void (*exception_handler)(dynamic_array_error_type);
-	void (*error_reporter)(dynamic_array_debug_info_type);
+	void (*exception_handler)(const dynamic_array_debug_info_type*);
+	void (*error_reporter)(const dynamic_array_debug_info_type*);
+	void* user_data; /* optional, can be NULL */
 } dynamic_array_interface_type;
 
 /**
  * @brief The default exception handler
- * @param [in] error Error code
- */
-void dynamic_array_default_exception_handler(dynamic_array_error_type error);
-
-/**
- * @brief The default error reporting function
  * @param [in] debug_info Debug information
  *
  * Errors and additional debug info:
@@ -76,7 +72,13 @@ void dynamic_array_default_exception_handler(dynamic_array_error_type error);
  * 14. dynamic_array_error_no_memory_allocation_function: no additional info
  * 15. dynamic_array_error_no_memory_deallocation_function: no additional info
  */
-void dynamic_array_default_error_reporter(dynamic_array_debug_info_type debug_info);
+void dynamic_array_default_exception_handler(const dynamic_array_debug_info_type *debug_info);
+
+/**
+ * @brief The default error reporting function
+ * @param [in] debug_info Debug information
+ */
+void dynamic_array_default_error_reporter(const dynamic_array_debug_info_type *debug_info);
 
 /**
  * @brief Returns the default dynamic array interface

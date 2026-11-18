@@ -19,19 +19,19 @@ dynamic_string_type
 dynamic_string_create_(
 	const char *string,
 	size_t byte_length,
-	const dynamic_array_interface_type *interface,
+	const dynamic_array_interface_type *dynarray_interface,
 	const char *file_name,
 	int line_number
 ){
 	const char null_character = '\0';
 	dynamic_string_internal_type internal_string = {0};
 	dynamic_string_type dyn_string = {{0}};
-	assert(interface != NULL);
+	assert(dynarray_interface != NULL);
 	assert(file_name != NULL);
 	if (string != NULL and byte_length > 0) {
-		internal_string.array = dynamic_array_create_(string, byte_length, sizeof(char), interface, file_name, line_number, sizeof(internal_string.array));
+		internal_string.array = dynamic_array_create_(string, byte_length, sizeof(char), dynarray_interface, file_name, line_number, sizeof(internal_string.array));
 	} else {
-		internal_string.array = dynamic_array_create_(NULL, 0U, sizeof(char), interface, file_name, line_number, sizeof(internal_string.array));
+		internal_string.array = dynamic_array_create_(NULL, 0U, sizeof(char), dynarray_interface, file_name, line_number, sizeof(internal_string.array));
 	}
 	dynamic_array_add_elements_at_index_(&(internal_string.array), dynamic_array_length(internal_string.array), &null_character, 1U, sizeof(char),
 		file_name, line_number, sizeof(internal_string.array));
@@ -178,4 +178,14 @@ void dynamic_string_clear_(
 	assert(pdstring != NULL);
 	dynamic_array_clear(pdstring->array);
 	dynamic_array_append_element(char, pdstring->array, null_character);
+}
+
+const dynamic_array_interface_type *dynamic_string_get_interface_(
+	const dynamic_string_type *pdynstring,
+	const char *file_name,
+	int line_number
+){
+	const dynamic_string_internal_type *pdstring = (const dynamic_string_internal_type*) pdynstring;
+	assert(pdstring != NULL);
+	return dynamic_array_get_interface_(&(pdstring->array), file_name, line_number, sizeof(pdstring->array));
 }

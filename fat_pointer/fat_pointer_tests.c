@@ -1,6 +1,7 @@
 #include "fat_pointer.h"
 #include "unit_testing.h"
 #include "sizeof_array.h"
+#include <setjmp.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -479,6 +480,228 @@ TEST(immutable_fat_pointer_comparison_with_mutable_fat_pointer, "Mutable and imm
 	fat_pointer_destroy(mfatptr);
 }
 
+/*
+ * Each test which needs to observe errors owns a context, which is passed to the handlers
+ * via the user data of the interface, so there is no state shared between the tests.
+ */
+typedef struct fat_pointer_test_context_type {
+	jmp_buf execution_context;
+	int jump_on_exception; /* if not zero, the exception handler leaves the function by longjmp */
+	int number_of_reports;
+	int number_of_exceptions;
+	fat_pointer_error_type reported_error;
+	fat_pointer_error_type exception_error;
+	const void *reporter_user_data;
+	const void *handler_user_data;
+	const char *file_name;
+	size_t info_1;
+	size_t info_2;
+	int line_number;
+} fat_pointer_test_context_type;
+
+static void fat_pointer_test_error_reporter(const fat_pointer_debug_info_type *debug_info)
+{
+	fat_pointer_test_context_type *context = (fat_pointer_test_context_type*) debug_info->user_data;
+	if (context != NULL) {
+		context->number_of_reports++;
+		context->reported_error = debug_info->error;
+		context->reporter_user_data = debug_info->user_data;
+		context->file_name = debug_info->file_name;
+		context->line_number = debug_info->line_number;
+		context->info_1 = debug_info->info_1;
+		context->info_2 = debug_info->info_2;
+	}
+}
+
+static void fat_pointer_test_exception_handler(const fat_pointer_debug_info_type *debug_info)
+{
+	fat_pointer_test_context_type *context = (fat_pointer_test_context_type*) debug_info->user_data;
+	if (context != NULL) {
+		context->number_of_exceptions++;
+		context->exception_error = debug_info->error;
+		context->handler_user_data = debug_info->user_data;
+		if (context->jump_on_exception) {
+			context->jump_on_exception = 0;
+			longjmp(context->execution_context, (int) debug_info->error);
+		}
+	}
+}
+
+static void fat_pointer_test_setup_interface(fat_pointer_interface_type *iface, fat_pointer_test_context_type *context)
+{
+	iface->exception_handler = &fat_pointer_test_exception_handler;
+	iface->error_reporter = &fat_pointer_test_error_reporter;
+	iface->user_data = context;
+}
+
+TEST(fat_pointer_interface_user_data_reaches_the_handlers, "The user data of the interface is passed to the error reporter and the exception handler")
+{
+	fat_pointer_error_type error = fat_pointer_error_none;
+	int array[4] = {0, 0, 0, 0};
+	const int extra[3] = {1, 2, 3};
+	fat_pointer_test_context_type context = {0};
+	fat_pointer_interface_type iface = {0};
+	fat_pointer_type(int) fatptr;
+
+	fat_pointer_test_setup_interface(&iface, &context);
+	fatptr = fat_pointer_create_with_interface(int, array, sizeof_array(array), 2U, iface);
+
+	/* 2 + 3 elements exceed the capacity of 4 */
+	error = fat_pointer_add_elements_at_index(int, fatptr, 2U, extra, sizeof_array(extra));
+	ASSERT_EQUAL(error, fat_pointer_error_no_enough_capacity);
+	ASSERT_EQUAL(context.number_of_reports, 1);
+	ASSERT_EQUAL(context.number_of_exceptions, 1);
+	ASSERT_EQUAL(context.reported_error, fat_pointer_error_no_enough_capacity);
+	ASSERT_EQUAL(context.exception_error, fat_pointer_error_no_enough_capacity);
+	ASSERT(context.reporter_user_data == &context);
+	ASSERT(context.handler_user_data == &context);
+	ASSERT_SIZE_EQUAL(context.info_1, 5U);
+	ASSERT_SIZE_EQUAL(context.info_2, 4U);
+	ASSERT(context.file_name != NULL);
+	ASSERT(context.line_number > 0);
+	ASSERT_SIZE_EQUAL(fat_pointer_length(fatptr), 2U);
+
+	/* there is only 1 element after index 1 */
+	error = fat_pointer_remove_elements_starting_from_index(int, fatptr, 1U, 5U);
+	ASSERT_EQUAL(error, fat_pointer_error_too_many_elements_to_remove);
+	ASSERT_EQUAL(context.number_of_reports, 2);
+	ASSERT_EQUAL(context.number_of_exceptions, 2);
+	ASSERT_SIZE_EQUAL(context.info_1, 5U);
+	ASSERT_SIZE_EQUAL(context.info_2, 1U);
+
+	/* a valid operation reports nothing */
+	error = fat_pointer_add_elements_at_index(int, fatptr, 2U, extra, 2U);
+	ASSERT_EQUAL(error, fat_pointer_error_none);
+	ASSERT_EQUAL(context.number_of_reports, 2);
+	ASSERT_EQUAL(context.number_of_exceptions, 2);
+	ASSERT_SIZE_EQUAL(fat_pointer_length(fatptr), 4U);
+
+	fat_pointer_destroy(fatptr);
+}
+
+TEST(fat_pointers_with_different_interfaces_do_not_interfere, "Each fat pointer, and every copy of it, reports errors to its own interface")
+{
+	fat_pointer_error_type error = fat_pointer_error_none;
+	int array_a[2] = {0, 0};
+	int array_b[2] = {0, 0};
+	int value = 1;
+	fat_pointer_test_context_type context_a = {0};
+	fat_pointer_test_context_type context_b = {0};
+	fat_pointer_interface_type iface_a = {0};
+	fat_pointer_interface_type iface_b = {0};
+	fat_pointer_type(int) fatptr_a;
+	fat_pointer_type(int) fatptr_b;
+	fat_pointer_type(int) copy_of_a;
+
+	fat_pointer_test_setup_interface(&iface_a, &context_a);
+	fat_pointer_test_setup_interface(&iface_b, &context_b);
+	fatptr_a = fat_pointer_create_with_interface(int, array_a, sizeof_array(array_a), sizeof_array(array_a), iface_a);
+	fatptr_b = fat_pointer_create_with_interface(int, array_b, sizeof_array(array_b), sizeof_array(array_b), iface_b);
+	copy_of_a = fatptr_a;
+
+	/* both fat pointers are full */
+	error = fat_pointer_append_element(int, fatptr_a, value);
+	ASSERT_EQUAL(error, fat_pointer_error_no_enough_capacity);
+	ASSERT_EQUAL(context_a.number_of_reports, 1);
+	ASSERT_EQUAL(context_b.number_of_reports, 0);
+
+	error = fat_pointer_append_element(int, fatptr_b, value);
+	ASSERT_EQUAL(error, fat_pointer_error_no_enough_capacity);
+	ASSERT_EQUAL(context_a.number_of_reports, 1);
+	ASSERT_EQUAL(context_b.number_of_reports, 1);
+
+	error = fat_pointer_append_element(int, copy_of_a, value);
+	ASSERT_EQUAL(error, fat_pointer_error_no_enough_capacity);
+	ASSERT_EQUAL(context_a.number_of_reports, 2);
+	ASSERT_EQUAL(context_b.number_of_reports, 1);
+}
+
+TEST(exception_handler_can_leave_an_element_access_by_longjmp, "An exception handler can leave a function which cannot return a valid value")
+{
+	int array[3] = {10, 20, 30};
+	volatile int exception_has_occurred = 0;
+	fat_pointer_test_context_type context = {0};
+	fat_pointer_interface_type iface = {0};
+	fat_pointer_type(int) fatptr;
+
+	fat_pointer_test_setup_interface(&iface, &context);
+	fatptr = fat_pointer_create_with_interface(int, array, sizeof_array(array), sizeof_array(array), iface);
+
+	if (setjmp(context.execution_context) == 0) {
+		context.jump_on_exception = 1;
+		fat_pointer_element(int, fatptr, 3U) = 40; /* index out of range */
+	} else {
+		exception_has_occurred = 1;
+	}
+	ASSERT(exception_has_occurred != 0);
+	ASSERT_EQUAL(context.number_of_reports, 1);
+	ASSERT_EQUAL(context.number_of_exceptions, 1);
+	ASSERT_EQUAL(context.exception_error, fat_pointer_error_index_out_of_range);
+	ASSERT_SIZE_EQUAL(context.info_1, 3U);
+	ASSERT_SIZE_EQUAL(context.info_2, 3U);
+	ASSERT(context.handler_user_data == &context);
+
+	/* valid accesses still work and report nothing */
+	ASSERT_EQUAL(fat_pointer_element(int, fatptr, 2U), 30);
+	ASSERT_EQUAL(context.number_of_reports, 1);
+
+	fat_pointer_destroy(fatptr);
+}
+
+TEST(immutable_fat_pointer_uses_its_own_interface, "An immutable fat pointer reports errors to its own interface")
+{
+	const int array[3] = {10, 20, 30};
+	volatile int exception_has_occurred = 0;
+	fat_pointer_test_context_type context = {0};
+	fat_pointer_interface_type iface = {0};
+	immutable_fat_pointer_type(int) fatptr;
+
+	fat_pointer_test_setup_interface(&iface, &context);
+	fatptr = immutable_fat_pointer_create_with_interface(int, array, sizeof_array(array), sizeof_array(array), iface);
+
+	if (setjmp(context.execution_context) == 0) {
+		context.jump_on_exception = 1;
+		(void) immutable_fat_pointer_element(int, fatptr, 3U); /* index out of range */
+	} else {
+		exception_has_occurred = 1;
+	}
+	ASSERT(exception_has_occurred != 0);
+	ASSERT_EQUAL(context.number_of_reports, 1);
+	ASSERT_EQUAL(context.exception_error, fat_pointer_error_index_out_of_range);
+	ASSERT(context.reporter_user_data == &context);
+	ASSERT(context.handler_user_data == &context);
+
+	ASSERT_EQUAL(immutable_fat_pointer_element(int, fatptr, 2U), 30);
+	ASSERT_EQUAL(context.number_of_reports, 1);
+
+	immutable_fat_pointer_destroy(fatptr);
+}
+
+TEST(interface_without_handlers_is_safe, "An interface with no error reporter and no exception handler does not crash and the error code is still returned")
+{
+	fat_pointer_error_type error = fat_pointer_error_none;
+	int array[2] = {0, 0};
+	int value = 1;
+	fat_pointer_interface_type iface = {0};
+	fat_pointer_type(int) fatptr = fat_pointer_create_with_interface(int, array, sizeof_array(array), sizeof_array(array), iface);
+
+	error = fat_pointer_append_element(int, fatptr, value);
+	ASSERT_EQUAL(error, fat_pointer_error_no_enough_capacity);
+	ASSERT_SIZE_EQUAL(fat_pointer_length(fatptr), 2U);
+
+	fat_pointer_destroy(fatptr);
+}
+
+TEST(fat_pointer_without_an_interface_uses_the_default_interface, "A fat pointer initialized with zeros has no interface and uses the default one (the default error reporter writes to stdout)")
+{
+	fat_pointer_error_type error = fat_pointer_error_none;
+	fat_pointer_type(int) fatptr = {0};
+
+	ASSERT_SIZE_EQUAL(fat_pointer_length(fatptr), 0U);
+	error = fat_pointer_resize(fatptr, 0U);
+	ASSERT_EQUAL(error, fat_pointer_error_no_pointer);
+}
+
 /* More tests may be added in the future */
 
 int main(void)
@@ -491,7 +714,13 @@ int main(void)
 		immutable_fat_pointer_referencing_a_const_integer_array,
 		immutable_fat_pointer_referencing_const_struct_array,
 		immutable_fat_pointer_comparison_with_mutable_fat_pointer,
-		immutable_fat_pointer_string_array
+		immutable_fat_pointer_string_array,
+		fat_pointer_interface_user_data_reaches_the_handlers,
+		fat_pointers_with_different_interfaces_do_not_interfere,
+		exception_handler_can_leave_an_element_access_by_longjmp,
+		immutable_fat_pointer_uses_its_own_interface,
+		interface_without_handlers_is_safe,
+		fat_pointer_without_an_interface_uses_the_default_interface
 	};
 	PRINT_FILE_NAME();
 	RUN_TESTS(tests);

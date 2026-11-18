@@ -38,43 +38,42 @@ static void unit_test_pool_deinit(void)
 	memset(&static_pool, 0, sizeof(static_pool));
 }
 
-static jmp_buf s_execution_context;
-static int s_error_code = 0;
-static bool s_setjmp_called_previously = false;
+/* Each test that needs to catch an exception owns one context and passes it through the interface's user_data. */
+typedef struct dynamic_array_unit_test_context_type {
+	jmp_buf execution_context;
+	int error_code;
+	bool setjmp_called_previously;
+} dynamic_array_unit_test_context_type;
 
-static void unit_test_set_error_code(int error_code)
+static void exception_handler(const dynamic_array_debug_info_type *pdebug_info)
 {
-	s_error_code = error_code;
-}
-
-static int unit_test_get_error_code(void)
-{
-	return s_error_code;
-}
-
-static void exception_handler(dynamic_array_error_type error_code)
-{
-	if (s_setjmp_called_previously) {
-		s_setjmp_called_previously = false;
-		s_error_code = (int) error_code;
-		longjmp(s_execution_context, error_code);
+	dynamic_array_unit_test_context_type *context = NULL;
+	assert(pdebug_info != NULL);
+	if (pdebug_info != NULL) {
+		context = (dynamic_array_unit_test_context_type*) pdebug_info->user_data;
+	}
+	if (context != NULL and context->setjmp_called_previously) {
+		context->setjmp_called_previously = false;
+		context->error_code = (int) pdebug_info->error;
+		longjmp(context->execution_context, context->error_code);
 	} else {
-		fprintf(stderr, "Exception handling was not properly set up.\n"); 
+		fprintf(stderr, "Exception handling was not properly set up.\n");
 	}
 }
 
 static const dynamic_array_interface_type *dynamic_array_unit_test_interface(void)
 {
-	static const dynamic_array_interface_type interface = {
+	static const dynamic_array_interface_type da_interface = {
 #ifndef DYNAMIC_ARRAY_TESTS_DO_NOT_USE_REALLOCATION_FUNCTION
 		{&unit_test_allocate, &unit_test_reallocate, &unit_test_deallocate},
 #else
 		{&unit_test_allocate, NULL, &unit_test_deallocate},
 #endif
 		&exception_handler,
-		&dynamic_array_default_error_reporter
+		&dynamic_array_default_error_reporter,
+		NULL
 	};
-	return &interface;
+	return &da_interface;
 }
 
 #ifndef DYNAMIC_ARRAY_EXCEPTION_TESTS_DISABLED
@@ -91,72 +90,77 @@ TEST(allocation_and_reallocation_failure, "Allocation and reallocation failure")
 	dynamic_array_type(char) array = {0};
 	dynamic_array_debug_info_type debug_info = {0};
 	bool exception_has_occurred = false;
+	dynamic_array_interface_type da_interface = {0};
+	dynamic_array_unit_test_context_type context = {0};
 	const size_t largest_memory_size = static_pool_largest_chunk_size();
+	da_interface = *dynamic_array_unit_test_interface();
+	da_interface.user_data = &context;
+	context.error_code = 0;
+	context.setjmp_called_previously = false;
 
 	unit_test_pool_init();
-	unit_test_set_error_code(0);
 
-	if (setjmp(s_execution_context) == 0) {
-		s_setjmp_called_previously = true;
-		array = dynamic_array_create_with_interface(char, largest_memory_size + 1U, *dynamic_array_unit_test_interface());
+	if (setjmp(context.execution_context) == 0) {
+		context.setjmp_called_previously = true;
+		array = dynamic_array_create_with_interface(char, largest_memory_size + 1U, da_interface);
 	} else {
 		exception_has_occurred = true;
 	}
 	ASSERT(exception_has_occurred);
-	ASSERT_EQUAL(unit_test_get_error_code(), (int) dynamic_array_error_memory_allocation_failure);
+	ASSERT_EQUAL(context.error_code, (int) dynamic_array_error_memory_allocation_failure);
 
-	array = dynamic_array_create_with_interface(char, largest_memory_size, *dynamic_array_unit_test_interface());
+	array = dynamic_array_create_with_interface(char, largest_memory_size, da_interface);
 	debug_info = dynamic_array_check(array);
 	ASSERT_EQUAL(debug_info.error, (int) dynamic_array_error_none);
 
-	unit_test_set_error_code(0);
+	context.error_code = 0;
 	exception_has_occurred = false;
-	if (setjmp(s_execution_context) == 0) {
-		s_setjmp_called_previously = true;
+	if (setjmp(context.execution_context) == 0) {
+		context.setjmp_called_previously = true;
 		dynamic_array_resize(array, largest_memory_size + 1U);
 	} else {
 		exception_has_occurred = true;
 	}
 	ASSERT(exception_has_occurred);
-	ASSERT_EQUAL(unit_test_get_error_code(), (int) dynamic_array_error_memory_reallocation_failure);
+	ASSERT_EQUAL(context.error_code, (int) dynamic_array_error_memory_reallocation_failure);
 
-	unit_test_set_error_code(0);
+	context.error_code = 0;
 	exception_has_occurred = false;
-	if (setjmp(s_execution_context) == 0) {
-		s_setjmp_called_previously = true;
+	if (setjmp(context.execution_context) == 0) {
+		context.setjmp_called_previously = true;
 		dynamic_array_resize(array, SIZE_MAX - 1U);
 	} else {
 		exception_has_occurred = true;
 	}
 	ASSERT(exception_has_occurred);
-	ASSERT_EQUAL(unit_test_get_error_code(), (int) dynamic_array_error_memory_reallocation_failure);
+	ASSERT_EQUAL(context.error_code, (int) dynamic_array_error_memory_reallocation_failure);
 
 	dynamic_array_delete(array);
 
-	unit_test_set_error_code(0);
+	context.error_code = 0;
 	exception_has_occurred = false;
-	if (setjmp(s_execution_context) == 0) {
-		s_setjmp_called_previously = true;
-		array = dynamic_array_create_with_interface(char, SIZE_MAX - 1U, *dynamic_array_unit_test_interface());
+	if (setjmp(context.execution_context) == 0) {
+		context.setjmp_called_previously = true;
+		array = dynamic_array_create_with_interface(char, SIZE_MAX - 1U, da_interface);
 	} else {
 		exception_has_occurred = true;
 	}
 	ASSERT(exception_has_occurred);
-	ASSERT_EQUAL(unit_test_get_error_code(), (int) dynamic_array_error_memory_allocation_failure);
+	ASSERT_EQUAL(context.error_code, (int) dynamic_array_error_memory_allocation_failure);
 
-	unit_test_set_error_code(0);
+	context.error_code = 0;
 	exception_has_occurred = false;
-	if (setjmp(s_execution_context) == 0) {
-		s_setjmp_called_previously = true;
-		array = dynamic_array_create_with_interface(char, SIZE_MAX, *dynamic_array_unit_test_interface());
+	if (setjmp(context.execution_context) == 0) {
+		context.setjmp_called_previously = true;
+		array = dynamic_array_create_with_interface(char, SIZE_MAX, da_interface);
 	} else {
 		exception_has_occurred = true;
 	}
 	ASSERT(exception_has_occurred);
-	ASSERT_EQUAL(unit_test_get_error_code(), (int) dynamic_array_error_memory_allocation_failure);
+	ASSERT_EQUAL(context.error_code, (int) dynamic_array_error_memory_allocation_failure);
 
 	dynamic_array_delete(array);
-	unit_test_set_error_code(0);
+	context.error_code = 0;
 	unit_test_pool_deinit();
 }
 
@@ -165,35 +169,38 @@ TEST(out_of_bounds_access_to_char_dynamic_array_with_no_element, "A character dy
 	const size_t initial_size = 0U;
 	dynamic_array_type(char) array = {0};
 	bool exception_has_occurred = false;
+	dynamic_array_interface_type da_interface = {0};
+	dynamic_array_unit_test_context_type context = {0};
+
+	da_interface = *dynamic_array_unit_test_interface();
+	da_interface.user_data = &context;
 
 	unit_test_pool_init();
-	unit_test_set_error_code(0);
 
-	array = dynamic_array_create_with_interface(char, initial_size, *dynamic_array_unit_test_interface());
+	array = dynamic_array_create_with_interface(char, initial_size, da_interface);
 	ASSERT_SIZE_EQUAL(dynamic_array_size(array), 0U);
 
-	if (setjmp(s_execution_context) == 0) {
-		s_setjmp_called_previously = true;
+	if (setjmp(context.execution_context) == 0) {
+		context.setjmp_called_previously = true;
 		dynamic_array_element(char, array, 0U) = 1;
 	} else {
 		exception_has_occurred = true;
 	}
 	ASSERT(exception_has_occurred);
-	ASSERT_EQUAL(unit_test_get_error_code(), (int) dynamic_array_error_index_out_of_range);
+	ASSERT_EQUAL(context.error_code, (int) dynamic_array_error_index_out_of_range);
 
-	unit_test_set_error_code(0);
+	context.error_code = 0;
 	exception_has_occurred = false;
-	if (setjmp(s_execution_context) == 0) {
-		s_setjmp_called_previously = true;
+	if (setjmp(context.execution_context) == 0) {
+		context.setjmp_called_previously = true;
 		dynamic_array_element(char, array, 30U) = 1;
 	} else {
 		exception_has_occurred = true;
 	}
 	ASSERT(exception_has_occurred);
-	ASSERT_EQUAL(unit_test_get_error_code(), (int) dynamic_array_error_index_out_of_range);
+	ASSERT_EQUAL(context.error_code, (int) dynamic_array_error_index_out_of_range);
 
 	dynamic_array_delete(array);
-	unit_test_set_error_code(0);
 	unit_test_pool_deinit();
 }
 #endif

@@ -29,18 +29,18 @@ STATIC_ASSERT(sizeof(dynamic_array_type_) == sizeof(dynamic_array_internal_type)
 STATIC_ASSERT(ALIGNOF(dynamic_array_type_) == ALIGNOF(dynamic_array_internal_type), "The public data type and the internal data type must have the same memory alignment.");
 
 INLINE_OR_STATIC
-void dynamic_array_report_error(void (*error_reporter)(dynamic_array_debug_info_type), dynamic_array_debug_info_type debug_info)
+void dynamic_array_report_error(void (*error_reporter)(const dynamic_array_debug_info_type*), const dynamic_array_debug_info_type *debug_info)
 {
-	if (error_reporter != NULL) {
+	if (error_reporter != NULL and debug_info != NULL) {
 		error_reporter(debug_info);
 	}
 }
 
 INLINE_OR_STATIC
-void dynamic_array_handle_exception(void (*exception_handler)(dynamic_array_error_type), dynamic_array_error_type error)
+void dynamic_array_handle_exception(void (*exception_handler)(const dynamic_array_debug_info_type*), const dynamic_array_debug_info_type *debug_info)
 {
-	if (exception_handler != NULL) {
-		exception_handler(error);
+	if (exception_handler != NULL and debug_info != NULL) {
+		exception_handler(debug_info);
 	}
 }
 
@@ -113,7 +113,7 @@ static void dynamic_array_check_and_report_error(
 	dynamic_array_check_error_internal(dynamic_array, pdebug_info);
 	if (pdebug_info->error != dynamic_array_error_none) {
 		if (array != NULL and array->interface != NULL) {
-			dynamic_array_report_error(array->interface->error_reporter, *pdebug_info);
+			dynamic_array_report_error(array->interface->error_reporter, pdebug_info);
 		}
 	}
 }
@@ -126,6 +126,8 @@ dynamic_array_check_(
 	size_t struct_size
 ){
 	dynamic_array_debug_info_type debug_info = {0};
+	const dynamic_array_internal_type* array = (const dynamic_array_internal_type*) dynamic_array;
+	debug_info.user_data = (array != NULL and array->interface != NULL) ? array->interface->user_data : NULL;
 	debug_info.file_name = file_name;
 	debug_info.library_file_name = __FILE__;
 	debug_info.line_number = line_number;
@@ -141,7 +143,7 @@ dynamic_array_create_(
 	const void *source,
 	size_t number_of_elements,
 	size_t element_size,
-	const dynamic_array_interface_type *interface,
+	const dynamic_array_interface_type *dynarray_interface,
 	const char *file_name,
 	int line_number,
 	size_t struct_size
@@ -155,6 +157,7 @@ dynamic_array_create_(
 #ifndef DYNAMIC_ARRAY_NO_RUNTIME_CHECKS
 	bool multiplication_overflow_detected = false;
 	dynamic_array_debug_info_type debug_info = {0};
+	debug_info.user_data = (dynarray_interface != NULL) ? dynarray_interface->user_data : NULL;
 	debug_info.file_name = file_name;
 	debug_info.library_file_name = __FILE__;
 	debug_info.line_number = line_number;
@@ -166,38 +169,38 @@ dynamic_array_create_(
 	UNUSED_PARAMETER(struct_size);
 #endif
 
-	if (interface != NULL) {
-		assert(interface->allocator.allocate != NULL);
-		assert(interface->allocator.deallocate != NULL);
+	if (dynarray_interface != NULL) {
+		assert(dynarray_interface->allocator.allocate != NULL);
+		assert(dynarray_interface->allocator.deallocate != NULL);
 #ifndef DYNAMIC_ARRAY_NO_RUNTIME_CHECKS
-		if (interface->allocator.allocate == NULL) {
+		if (dynarray_interface->allocator.allocate == NULL) {
 			debug_info.error = dynamic_array_error_no_memory_allocation_function;
 			debug_info.library_line_number = __LINE__;
-			dynamic_array_report_error(interface->error_reporter, debug_info);
-			dynamic_array_handle_exception(interface->exception_handler, debug_info.error);
+			dynamic_array_report_error(dynarray_interface->error_reporter, &debug_info);
+			dynamic_array_handle_exception(dynarray_interface->exception_handler, &debug_info);
 			return dyn_array;
 		}
-		if (interface->allocator.deallocate == NULL) {
+		if (dynarray_interface->allocator.deallocate == NULL) {
 			debug_info.error = dynamic_array_error_no_memory_deallocation_function;
 			debug_info.library_line_number = __LINE__;
-			dynamic_array_report_error(interface->error_reporter, debug_info);
-			dynamic_array_handle_exception(interface->exception_handler, debug_info.error);
+			dynamic_array_report_error(dynarray_interface->error_reporter, &debug_info);
+			dynamic_array_handle_exception(dynarray_interface->exception_handler, &debug_info);
 			return dyn_array;
 		}
 #endif
 	} else {
-		interface = dynamic_array_default_interface();
+		dynarray_interface = dynamic_array_default_interface();
 	}
 
-	assert(interface != NULL);
+	assert(dynarray_interface != NULL);
 	assert(element_size > 0);
 #ifndef DYNAMIC_ARRAY_NO_RUNTIME_CHECKS
 	if (element_size < 1) {
 		debug_info.error = dynamic_array_error_incorrect_element_size;
 		debug_info.library_line_number = __LINE__;
 		debug_info.info_1 = element_size;
-		dynamic_array_report_error(interface->error_reporter, debug_info);
-		dynamic_array_handle_exception(interface->exception_handler, debug_info.error);
+		dynamic_array_report_error(dynarray_interface->error_reporter, &debug_info);
+		dynamic_array_handle_exception(dynarray_interface->exception_handler, &debug_info);
 		return dyn_array;
 	}
 #endif
@@ -214,14 +217,14 @@ dynamic_array_create_(
 		debug_info.library_line_number = __LINE__;
 		debug_info.info_1 = initial_capacity;
 		debug_info.info_2 = element_size;
-		dynamic_array_report_error(interface->error_reporter, debug_info);
-		dynamic_array_handle_exception(interface->exception_handler, debug_info.error);
+		dynamic_array_report_error(dynarray_interface->error_reporter, &debug_info);
+		dynamic_array_handle_exception(dynarray_interface->exception_handler, &debug_info);
 		return dyn_array;
 	}
 #endif
 
 	number_of_bytes = initial_capacity * element_size;
-	ptr = allocator_allocate(interface->allocator, number_of_bytes);
+	ptr = allocator_allocate(dynarray_interface->allocator, number_of_bytes);
 	if (ptr != NULL) {
 		if (source != NULL) {
 			const size_t number_of_bytes_to_copy = initial_size * element_size;
@@ -239,8 +242,8 @@ dynamic_array_create_(
 		debug_info.error = dynamic_array_error_memory_allocation_failure;
 		debug_info.library_line_number = __LINE__;
 		debug_info.info_1 = number_of_bytes;
-		dynamic_array_report_error(interface->error_reporter, debug_info);
-		dynamic_array_handle_exception(interface->exception_handler, debug_info.error);
+		dynamic_array_report_error(dynarray_interface->error_reporter, &debug_info);
+		dynamic_array_handle_exception(dynarray_interface->exception_handler, &debug_info);
 #endif
 		initial_capacity = initial_size = 0U;
 	}
@@ -249,7 +252,7 @@ dynamic_array_create_(
 	array.number_of_elements = initial_size;
 	array.element_size = element_size;
 	array.ptr = ptr;
-	array.interface = interface;
+	array.interface = dynarray_interface;
 	memcpy(&dyn_array, &array, sizeof(array));
 	return dyn_array;
 }
@@ -263,6 +266,7 @@ void dynamic_array_delete_(
 	dynamic_array_internal_type *array = (dynamic_array_internal_type*) dynamic_array;
 #ifndef DYNAMIC_ARRAY_NO_RUNTIME_CHECKS
 	dynamic_array_debug_info_type debug_info = {0};
+	debug_info.user_data = (array != NULL and array->interface != NULL) ? array->interface->user_data : NULL;
 	debug_info.file_name = file_name;
 	debug_info.library_file_name = __FILE__;
 	debug_info.line_number = line_number;
@@ -272,7 +276,7 @@ void dynamic_array_delete_(
 	dynamic_array_check_and_report_error(dynamic_array, &debug_info);
 	if (debug_info.error != dynamic_array_error_none and debug_info.error != dynamic_array_error_no_buffer) {
 		if (array != NULL and array->interface != NULL) {
-			dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+			dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 			return;
 		}
 	}
@@ -305,6 +309,7 @@ dynamic_array_get_interface_(
 	const dynamic_array_internal_type *array = (const dynamic_array_internal_type*) dynamic_array;
 #ifndef DYNAMIC_ARRAY_NO_RUNTIME_CHECKS
 	dynamic_array_debug_info_type debug_info = {0};
+	debug_info.user_data = (array != NULL and array->interface != NULL) ? array->interface->user_data : NULL;
 	debug_info.file_name = file_name;
 	debug_info.library_file_name = __FILE__;
 	debug_info.line_number = line_number;
@@ -314,7 +319,7 @@ dynamic_array_get_interface_(
 	dynamic_array_check_and_report_error(dynamic_array, &debug_info);
 	if (debug_info.error != dynamic_array_error_none) {
 		if (array != NULL and array->interface != NULL) {
-			dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+			dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 		}
 		return NULL;
 	}
@@ -337,6 +342,7 @@ size_t dynamic_array_capacity_(
 	const dynamic_array_internal_type *array = (const dynamic_array_internal_type*) dynamic_array;
 #ifndef DYNAMIC_ARRAY_NO_RUNTIME_CHECKS
 	dynamic_array_debug_info_type debug_info = {0};
+	debug_info.user_data = (array != NULL and array->interface != NULL) ? array->interface->user_data : NULL;
 	debug_info.file_name = file_name;
 	debug_info.library_file_name = __FILE__;
 	debug_info.line_number = line_number;
@@ -346,7 +352,7 @@ size_t dynamic_array_capacity_(
 	dynamic_array_check_and_report_error(dynamic_array, &debug_info);
 	if (debug_info.error != dynamic_array_error_none) {
 		if (array != NULL and array->interface != NULL) {
-			dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+			dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 		}
 		return 0U;
 	}
@@ -368,6 +374,7 @@ size_t dynamic_array_size_(
 	const dynamic_array_internal_type *array = (const dynamic_array_internal_type*) dynamic_array;
 #ifndef DYNAMIC_ARRAY_NO_RUNTIME_CHECKS
 	dynamic_array_debug_info_type debug_info = {0};
+	debug_info.user_data = (array != NULL and array->interface != NULL) ? array->interface->user_data : NULL;
 	debug_info.file_name = file_name;
 	debug_info.library_file_name = __FILE__;
 	debug_info.line_number = line_number;
@@ -377,7 +384,7 @@ size_t dynamic_array_size_(
 	dynamic_array_check_and_report_error(dynamic_array, &debug_info);
 	if (debug_info.error != dynamic_array_error_none) {
 		if (array != NULL and array->interface != NULL) {
-			dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+			dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 		}
 		return 0U;
 	}
@@ -404,6 +411,7 @@ void *dynamic_array_element_ptr_(
 #ifndef DYNAMIC_ARRAY_NO_RUNTIME_CHECKS
 	bool multiplication_overflow_detected = false;
 	dynamic_array_debug_info_type debug_info = {0};
+	debug_info.user_data = (array != NULL and array->interface != NULL) ? array->interface->user_data : NULL;
 	debug_info.file_name = file_name;
 	debug_info.library_file_name = __FILE__;
 	debug_info.line_number = line_number;
@@ -413,7 +421,7 @@ void *dynamic_array_element_ptr_(
 	dynamic_array_check_and_report_error(dynamic_array, &debug_info);
 	if (debug_info.error != dynamic_array_error_none) {
 		if (array != NULL and array->interface != NULL) {
-			dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+			dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 		}
 		return NULL;
 	}
@@ -433,8 +441,8 @@ void *dynamic_array_element_ptr_(
 		debug_info.library_line_number = __LINE__;
 		debug_info.info_1 = element_size;
 		debug_info.info_2 = array->element_size;
-		dynamic_array_report_error(array->interface->error_reporter, debug_info);
-		dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+		dynamic_array_report_error(array->interface->error_reporter, &debug_info);
+		dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 		return NULL;
 	}
 
@@ -443,8 +451,8 @@ void *dynamic_array_element_ptr_(
 		debug_info.library_line_number = __LINE__;
 		debug_info.info_1 = index;
 		debug_info.info_2 = array->number_of_elements;
-		dynamic_array_report_error(array->interface->error_reporter, debug_info);
-		dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+		dynamic_array_report_error(array->interface->error_reporter, &debug_info);
+		dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 		return NULL;
 	}
 
@@ -454,8 +462,8 @@ void *dynamic_array_element_ptr_(
 		debug_info.library_line_number = __LINE__;
 		debug_info.info_1 = index;
 		debug_info.info_2 = array->element_size;
-		dynamic_array_report_error(array->interface->error_reporter, debug_info);
-		dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+		dynamic_array_report_error(array->interface->error_reporter, &debug_info);
+		dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 		return NULL;
 	}
 #endif
@@ -479,6 +487,7 @@ void dynamic_array_add_elements_at_index_(
 #ifndef DYNAMIC_ARRAY_NO_RUNTIME_CHECKS
 	bool addition_overflow_detected = false;
 	dynamic_array_debug_info_type debug_info = {0};
+	debug_info.user_data = (array != NULL and array->interface != NULL) ? array->interface->user_data : NULL;
 	debug_info.file_name = file_name;
 	debug_info.library_file_name = __FILE__;
 	debug_info.line_number = line_number;
@@ -488,7 +497,7 @@ void dynamic_array_add_elements_at_index_(
 	dynamic_array_check_and_report_error(dynamic_array, &debug_info);
 	if (debug_info.error != dynamic_array_error_none) {
 		if (array != NULL and array->interface != NULL) {
-			dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+			dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 		}
 		return;
 	}
@@ -504,8 +513,8 @@ void dynamic_array_add_elements_at_index_(
 #ifndef DYNAMIC_ARRAY_NO_RUNTIME_CHECKS
 		debug_info.error = dynamic_array_error_null_pointer_exception;
 		debug_info.library_line_number = __LINE__;
-		dynamic_array_report_error(array->interface->error_reporter, debug_info);
-		dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+		dynamic_array_report_error(array->interface->error_reporter, &debug_info);
+		dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 #endif
 		return;
 	}
@@ -517,8 +526,8 @@ void dynamic_array_add_elements_at_index_(
 		debug_info.library_line_number = __LINE__;
 		debug_info.info_1 = element_size;
 		debug_info.info_2 = array->element_size;
-		dynamic_array_report_error(array->interface->error_reporter, debug_info);
-		dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+		dynamic_array_report_error(array->interface->error_reporter, &debug_info);
+		dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 		return;
 	}
 #endif
@@ -529,8 +538,8 @@ void dynamic_array_add_elements_at_index_(
 		debug_info.library_line_number = __LINE__;
 		debug_info.info_1 = index;
 		debug_info.info_2 = array->number_of_elements;
-		dynamic_array_report_error(array->interface->error_reporter, debug_info);
-		dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+		dynamic_array_report_error(array->interface->error_reporter, &debug_info);
+		dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 		return;
 	}
 #endif
@@ -542,8 +551,8 @@ void dynamic_array_add_elements_at_index_(
 		debug_info.library_line_number = __LINE__;
 		debug_info.info_1 = array->number_of_elements;
 		debug_info.info_2 = number_of_elements;
-		dynamic_array_report_error(array->interface->error_reporter, debug_info);
-		dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+		dynamic_array_report_error(array->interface->error_reporter, &debug_info);
+		dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 		return;
 	}
 #endif
@@ -569,8 +578,8 @@ void dynamic_array_add_elements_at_index_(
 			debug_info.library_line_number = __LINE__;
 			debug_info.info_1 = new_capacity;
 			debug_info.info_2 = array->element_size;
-			dynamic_array_report_error(array->interface->error_reporter, debug_info);
-			dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+			dynamic_array_report_error(array->interface->error_reporter, &debug_info);
+			dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 			return;
 		}
 #endif
@@ -585,8 +594,8 @@ void dynamic_array_add_elements_at_index_(
 			debug_info.error = dynamic_array_error_memory_reallocation_failure;
 			debug_info.library_line_number = __LINE__;
 			debug_info.info_1 = new_byte_count;
-			dynamic_array_report_error(array->interface->error_reporter, debug_info);
-			dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+			dynamic_array_report_error(array->interface->error_reporter, &debug_info);
+			dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 #endif
 			return;
 		}
@@ -624,6 +633,7 @@ void dynamic_array_remove_elements_starting_from_index_(
 	dynamic_array_internal_type *array = (dynamic_array_internal_type*) dynamic_array;
 #ifndef DYNAMIC_ARRAY_NO_RUNTIME_CHECKS
 	dynamic_array_debug_info_type debug_info = {0};
+	debug_info.user_data = (array != NULL and array->interface != NULL) ? array->interface->user_data : NULL;
 	debug_info.file_name = file_name;
 	debug_info.library_file_name = __FILE__;
 	debug_info.line_number = line_number;
@@ -633,7 +643,7 @@ void dynamic_array_remove_elements_starting_from_index_(
 	dynamic_array_check_and_report_error(dynamic_array, &debug_info);
 	if (debug_info.error != dynamic_array_error_none) {
 		if (array != NULL && array->interface != NULL) {
-			dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+			dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 		}
 		return;
 	}
@@ -651,8 +661,8 @@ void dynamic_array_remove_elements_starting_from_index_(
 		debug_info.library_line_number = __LINE__;
 		debug_info.info_1 = element_size;
 		debug_info.info_2 = array->element_size;
-		dynamic_array_report_error(array->interface->error_reporter, debug_info);
-		dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+		dynamic_array_report_error(array->interface->error_reporter, &debug_info);
+		dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 		return;
 	}
 #endif
@@ -663,8 +673,8 @@ void dynamic_array_remove_elements_starting_from_index_(
 		debug_info.library_line_number = __LINE__;
 		debug_info.info_1 = index;
 		debug_info.info_2 = array->number_of_elements;
-		dynamic_array_report_error(array->interface->error_reporter, debug_info);
-		dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+		dynamic_array_report_error(array->interface->error_reporter, &debug_info);
+		dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 		return;
 	}
 #endif
@@ -712,6 +722,7 @@ void dynamic_array_resize_(
 	dynamic_array_internal_type *array = (dynamic_array_internal_type*) dynamic_array;
 #ifndef DYNAMIC_ARRAY_NO_RUNTIME_CHECKS
 	dynamic_array_debug_info_type debug_info = {0};
+	debug_info.user_data = (array != NULL and array->interface != NULL) ? array->interface->user_data : NULL;
 	debug_info.file_name = file_name;
 	debug_info.library_file_name = __FILE__;
 	debug_info.line_number = line_number;
@@ -721,7 +732,7 @@ void dynamic_array_resize_(
 	dynamic_array_check_and_report_error(dynamic_array, &debug_info);
 	if (debug_info.error != dynamic_array_error_none) {
 		if (array != NULL and array->interface != NULL) {
-			dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+			dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 		}
 		return;
 	}
@@ -756,8 +767,8 @@ void dynamic_array_resize_(
 				debug_info.library_line_number = __LINE__;
 				debug_info.info_1 = new_capacity;
 				debug_info.info_2 = array->element_size;
-				dynamic_array_report_error(array->interface->error_reporter, debug_info);
-				dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+				dynamic_array_report_error(array->interface->error_reporter, &debug_info);
+				dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 				return;
 			}
 #endif
@@ -772,8 +783,8 @@ void dynamic_array_resize_(
 				debug_info.error = dynamic_array_error_memory_reallocation_failure;
 				debug_info.library_line_number = __LINE__;
 				debug_info.info_1 = new_byte_count;
-				dynamic_array_report_error(array->interface->error_reporter, debug_info);
-				dynamic_array_handle_exception(array->interface->exception_handler, debug_info.error);
+				dynamic_array_report_error(array->interface->error_reporter, &debug_info);
+				dynamic_array_handle_exception(array->interface->exception_handler, &debug_info);
 #endif
 				return;
 			}

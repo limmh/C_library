@@ -21,7 +21,7 @@ This enables bounds checking, range validation, and safer element access while m
 - **Error handling**: Explicit error codes for most operations
 - **Debug support**: File and line number tracking for error reporting
 - **No allocation**: Zero dynamic memory overhead
-- **Customizable**: Custom error and exception handlers
+- **Customizable**: Each fat pointer can use its own error reporter and exception handler, with user data (see [Interface](#interface-error-reporter-exception-handler-and-user-data))
 
 ## Quick Start
 
@@ -81,35 +81,74 @@ typedef enum fat_pointer_error_type {
 } fat_pointer_error_type;
 ```
 
-### Error Reporting Handler
+### Interface: Error Reporter, Exception Handler and User Data
+
+How errors are reported and handled is decided by an interface (`fat_pointer_interface_type`),
+which is stored in every fat pointer (and in every copy of it). There are no global handlers,
+so different parts of a program can use different policies, and a test can own its own context.
 
 ```c
-void custom_error_handler(fat_pointer_debug_info_type info) {
+typedef struct fat_pointer_interface_type {
+    fat_pointer_exception_handler_type exception_handler;    /* optional, can be NULL */
+    fat_pointer_error_reporting_handler_type error_reporter; /* optional, can be NULL */
+    void *user_data;                                         /* optional, can be NULL */
+} fat_pointer_interface_type;
+```
+
+Both handlers receive a `const fat_pointer_debug_info_type *` (valid only during the call), which contains
+the error, the file name and line number of the caller, two additional values (`info_1` and `info_2`,
+documented in `fat_pointer.h`) and the `user_data` of the interface.
+
+```c
+typedef struct my_context_type {
+    int number_of_errors;
+} my_context_type;
+
+static void my_error_reporter(const fat_pointer_debug_info_type *info) {
+    my_context_type *context = (my_context_type*) info->user_data;
+    context->number_of_errors++;
     fprintf(stderr, "Error in %s at line %d: %d\n",
-            info.file_name, info.line_number, info.error);
+            info->file_name, info->line_number, (int) info->error);
 }
 
 int main(void) {
-    fat_pointer_set_report_handler(custom_error_handler);
-    /* ... use fat pointers ... */
+    int buffer[4] = {0};
+    my_context_type context = {0};
+    fat_pointer_interface_type iface = {0}; /* no exception handler */
+    iface.error_reporter = &my_error_reporter;
+    iface.user_data = &context;
+
+    /* The interface must have a longer lifetime than the fat pointer and its copies. */
+    fat_pointer_type(int) fatptr = fat_pointer_create_with_interface(
+        int, buffer, sizeof_array(buffer), 0U, iface
+    );
+    /* ... use the fat pointer ... */
+    fat_pointer_destroy(fatptr);
+    return 0;
 }
 ```
 
----
+Rules:
+- When an error is detected, the error reporter is called first and then the exception handler. A handler which is `NULL` is skipped.
+- `fat_pointer_create` and `immutable_fat_pointer_create` use the default interface (`fat_pointer_default_interface()`):
+  the default error reporter (`fat_pointer_default_error_reporter`, which writes to `stdout`), no exception handler and no user data.
+  A fat pointer which has no interface (for example, one initialized with zeros) also uses the default interface.
+- Functions which return an error code (adding, removing and resizing elements) return the code after the handlers return.
+- Functions which have no valid value to return (creating a fat pointer and accessing an element)
+  terminate the program (`exit(EXIT_FAILURE)`) if the exception handler returns or if there is none.
+  An exception handler may leave the function by other means, e.g. `longjmp`.
+- `fat_pointer_set_report_handler` and `fat_pointer_set_exception_handler` no longer exist.
 
 ### Exception Handler
 
 ```c
-void custom_exception_handler(fat_pointer_error_type error) {
-    fprintf(stderr, "Fat pointer exception: %d\n", error);
+static void my_exception_handler(const fat_pointer_debug_info_type *info) {
+    fprintf(stderr, "Fat pointer exception: %d\n", (int) info->error);
     exit(1);
 }
-
-int main(void) {
-    fat_pointer_set_exception_handler(custom_exception_handler);
-    /* ... operations can now throw exceptions ... */
-}
 ```
+
+An interface with this handler is used in the same way as above (`iface.exception_handler = &my_exception_handler;`).
 
 ---
 
@@ -269,7 +308,7 @@ int main(void) {
 
 ## Performance
 
-- **Memory overhead**: 16 bytes (32-bit systems) or 32 bytes (64-bit systems) per fat pointer
+- **Memory overhead**: 20 bytes (32-bit systems) or 40 bytes (64-bit systems) per fat pointer
 - **Access time**: O(1) for all operations
 - **Creation time**: O(1)
 - **Element access**: Direct memory access, no indirection

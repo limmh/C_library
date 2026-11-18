@@ -4,19 +4,13 @@
 #include <assert.h>
 #include <stdio.h>
 
-static void error_handler(
-	tick_count_error_type error,
-	int64_t internal_error,
-	int64_t info_1,
-	int64_t info_2,
-	const char *source_file,
-	int line
-) {
-	assert(source_file != NULL);
-	printf("Source file: %s (line %d)\n", source_file, line);
-	printf("Error code: %d\n", (int) error);
-	printf("Internal error code: %lld\n", (long long) internal_error);
-	switch (error) {
+static void error_handler(const tick_count_error_info_type *error_info) {
+	assert(error_info != NULL);
+	assert(error_info->source_file != NULL);
+	printf("Source file: %s (line %d)\n", error_info->source_file, error_info->line_number);
+	printf("Error code: %d\n", (int) error_info->error);
+	printf("Internal error code: %lld\n", (long long) error_info->internal_error);
+	switch (error_info->error) {
 	case tick_count_error_none:
 		printf("No error.\n");
 		break;
@@ -27,19 +21,19 @@ static void error_handler(
 		printf("Clock or counter resolution cannot be obtained.\n");
 		break;
 	case tick_count_error_resolution_is_invalid:
-		printf("Clock or counter resolution (%lld) is invalid.\n", (long long) info_1);
+		printf("Clock or counter resolution (%lld) is invalid.\n", (long long) error_info->info_1);
 		break;
 	case tick_count_error_frequency_is_invalid:
-		printf("Clock or counter frequency (%lld) is invalid.\n", (long long) info_1);
+		printf("Clock or counter frequency (%lld) is invalid.\n", (long long) error_info->info_1);
 		break;
 	case tick_count_error_integer_addition_overflow_occurred:
-		printf("Integer addition overflow: %lld + %lld\n", (long long) info_1, (long long) info_2);
+		printf("Integer addition overflow: %lld + %lld\n", (long long) error_info->info_1, (long long) error_info->info_2);
 		break;
 	case tick_count_error_integer_subtraction_overflow_occurred:
-		printf("Integer subtraction overflow: %lld - %lld\n", (long long) info_1, (long long) info_2);
+		printf("Integer subtraction overflow: %lld - %lld\n", (long long) error_info->info_1, (long long) error_info->info_2);
 		break;
 	case tick_count_error_integer_multiplication_overflow_occurred:
-		printf("Integer multiplication overflow: %lld * %lld\n", (long long) info_1, (long long) info_2);
+		printf("Integer multiplication overflow: %lld * %lld\n", (long long) error_info->info_1, (long long) error_info->info_2);
 		break;
 	default:
 		break;
@@ -53,7 +47,7 @@ INLINE_OR_STATIC void test_code(void)
 	printf("Final value: %ld\n", i);
 }
 
-INLINE_OR_STATIC void run_test(void)
+INLINE_OR_STATIC void run_test_1(void)
 {
 	int64_t start = 0, end = 0;
 	const int64_t ticks_per_sec = tick_count_per_second();
@@ -70,15 +64,33 @@ INLINE_OR_STATIC void run_test(void)
 	printf("duration (microseconds) = %lld\n", (long long) tick_count_difference_in_microseconds(start, end, ticks_per_sec));
 }
 
+INLINE_OR_STATIC void run_test_2(void)
+{
+    tick_count_config_type config = {0};
+    tick_count_interval_type interval = {0};
+    config.user_data = NULL;
+    config.error_handler = error_handler;
+    config.integer_overflow_checks_enabled = true;
+	interval.frequency = tick_count_per_second_with_config(config);
+
+	interval.start_count = tick_count_now_with_config(config);
+	test_code();
+	interval.end_count = tick_count_now_with_config(config);
+
+	printf("ticks per second = %lld\n", (long long) interval.frequency);
+	printf("start tick = %lld\n", (long long) interval.start_count);
+	printf("end tick = %lld\n", (long long) interval.end_count);
+	printf("duration (seconds) = %lld\n", (long long) tick_count_difference_in_seconds_with_config(config, interval));
+	printf("duration (milliseconds) = %lld\n", (long long) tick_count_difference_in_milliseconds_with_config(config, interval));
+	printf("duration (microseconds) = %lld\n", (long long) tick_count_difference_in_microseconds_with_config(config, interval));
+}
+
 int main(void)
 {
-	tick_count_set_error_handler(error_handler);
-	tick_count_disable_integer_overflow_checks();
 	printf("Test without integer overflow checks\n");
-	run_test();
+	run_test_1();
 	printf("-----\n");
-	tick_count_enable_integer_overflow_checks();
 	printf("Test with integer overflow checks\n");
-	run_test();
+	run_test_2();
 	return 0;
 }

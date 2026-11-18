@@ -18,7 +18,7 @@ typedef struct dynamic_string_type
  * @brief Creates a dynamic string
  * @param [in] string Source string
  * @param [in] byte_length Length of source string in number of bytes
- * @param [in] interface Dynamic array interface
+ * @param [in] dynarray_interface Dynamic array interface
  * @param [in] file_name Caller's file name or path for debugging purpose
  * @param [in] line_number Line number of function call for debugging purpose
  * @return dynamic_string_type A new instance of dynamic string
@@ -27,7 +27,7 @@ dynamic_string_type
 dynamic_string_create_(
 	const char *string,
 	size_t byte_length,
-	const dynamic_array_interface_type *interface,
+	const dynamic_array_interface_type *dynarray_interface,
 	const char *file_name,
 	int line_number
 );
@@ -45,11 +45,11 @@ dynamic_string_create_(
  * @brief Macro to create a dynamic string from a source string using a custom interface
  * @param [in] string Source string
  * @param [in] length Length of source string in number of bytes
- * @param [in] interface Dynamic array interface (instance, NOT pointer)
+ * @param [in] dynarray_interface Dynamic array interface (instance, NOT pointer)
  * @return dynamic_string_type A new instance of dynamic string
  */
-#define dynamic_string_create_with_interface(string, length, interface) \
-	dynamic_string_create_(string, length, &(interface), __FILE__, __LINE__)
+#define dynamic_string_create_with_interface(string, length, dynarray_interface) \
+	dynamic_string_create_(string, length, &(dynarray_interface), __FILE__, __LINE__)
 
 /**
  * @brief Destroys or deletes a dynamic string
@@ -290,6 +290,27 @@ void dynamic_string_clear_(dynamic_string_type *pdynstring);
  * @param [in, out] dynstring Dynamic string instance (NOT pointer)
  */
 #define dynamic_string_clear(dynstring) dynamic_string_clear_(&(dynstring))
+
+/**
+ * @brief Returns the dynamic array interface used by a dynamic string
+ * @param [in] pdynstring Dynamic string
+ * @param [in] file_name Caller's file name or path for debugging purpose
+ * @param [in] line_number Line number of function call for debugging purpose
+ * @return const dynamic_array_interface_type * Pointer to the dynamic array interface
+ */
+const dynamic_array_interface_type *dynamic_string_get_interface_(
+	const dynamic_string_type *pdynstring,
+	const char *file_name,
+	int line_number
+);
+
+/**
+ * @brief Macro to obtain the dynamic array interface used by a dynamic string
+ * @param [in] dynstring Dynamic string instance (NOT pointer)
+ * @return const dynamic_array_interface_type * Pointer to the dynamic array interface
+ */
+#define dynamic_string_get_interface(dynstring) \
+	dynamic_string_get_interface_(&(dynstring), __FILE__, __LINE__)
 
 #ifdef __cplusplus
 }

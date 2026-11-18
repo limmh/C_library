@@ -2,6 +2,7 @@
 #define SAFER_C_LIBRARY_UNIT_TESTING_H
 
 #include "Boolean_type.h"
+#include "macro_concatenate.h"
 #include "macro_stringify.h"
 #include "sizeof_array.h"
 
@@ -244,23 +245,26 @@ static testing_library_data_type testing_library_data = {
 
 #define COMPARE_USING_OPERATOR(DATA_TYPE, LHS, OPERATOR, RHS, PRINT_FUNCTION) \
 	do { \
-		DATA_TYPE const lhs = (DATA_TYPE) (LHS); \
-		DATA_TYPE const rhs = (DATA_TYPE) (RHS); \
-		const bool result = (lhs OPERATOR rhs); \
-		testing_library_assert(__LINE__, result, SAFER_C_LIBRARY_STRINGIFY(LHS OPERATOR RHS), &testing_library_data); \
-		if (!result) { \
-			(void) PRINT_FUNCTION(lhs, rhs); \
+		DATA_TYPE const SAFER_C_LIBRARY_CONCATENATE(unit_testing_lhs_var_, __LINE__) = (DATA_TYPE) (LHS); \
+		DATA_TYPE const SAFER_C_LIBRARY_CONCATENATE(unit_testing_rhs_var_, __LINE__) = (DATA_TYPE) (RHS); \
+		const bool SAFER_C_LIBRARY_CONCATENATE(unit_testing_result_, __LINE__) = \
+			(SAFER_C_LIBRARY_CONCATENATE(unit_testing_lhs_var_, __LINE__) OPERATOR \
+			SAFER_C_LIBRARY_CONCATENATE(unit_testing_rhs_var_, __LINE__)); \
+		testing_library_assert(__LINE__, SAFER_C_LIBRARY_CONCATENATE(unit_testing_result_, __LINE__), \
+			SAFER_C_LIBRARY_STRINGIFY(LHS OPERATOR RHS), &testing_library_data); \
+		if (!SAFER_C_LIBRARY_CONCATENATE(unit_testing_result_, __LINE__)) { \
+			(void) PRINT_FUNCTION(SAFER_C_LIBRARY_CONCATENATE(unit_testing_lhs_var_, __LINE__), SAFER_C_LIBRARY_CONCATENATE(unit_testing_rhs_var_, __LINE__)); \
 		} \
 	} while (false)
 
 #define COMPARE_USING_FUNCTION(DATA_TYPE, COMPARISON_FUNCTION, LHS, RHS, PRINT_FUNCTION) \
 	do { \
-		DATA_TYPE const lhs = (DATA_TYPE) (LHS); \
-		DATA_TYPE const rhs = (DATA_TYPE) (RHS); \
-		const bool result = (bool) COMPARISON_FUNCTION(lhs, rhs); \
-		testing_library_assert(__LINE__, result, SAFER_C_LIBRARY_STRINGIFY(COMPARISON_FUNCTION(LHS, RHS)), &testing_library_data); \
-		if (!result) { \
-			(void) PRINT_FUNCTION(lhs, rhs); \
+		DATA_TYPE const SAFER_C_LIBRARY_CONCATENATE(unit_testing_lhs_var_, __LINE__) = (DATA_TYPE) (LHS); \
+		DATA_TYPE const SAFER_C_LIBRARY_CONCATENATE(unit_testing_rhs_var_, __LINE__) = (DATA_TYPE) (RHS); \
+		const bool SAFER_C_LIBRARY_CONCATENATE(unit_testing_result_, __LINE__) = (bool) COMPARISON_FUNCTION(SAFER_C_LIBRARY_CONCATENATE(unit_testing_lhs_var_, __LINE__), SAFER_C_LIBRARY_CONCATENATE(unit_testing_rhs_var_, __LINE__)); \
+		testing_library_assert(__LINE__, SAFER_C_LIBRARY_CONCATENATE(unit_testing_result_, __LINE__), SAFER_C_LIBRARY_STRINGIFY(COMPARISON_FUNCTION(LHS, RHS)), &testing_library_data); \
+		if (!SAFER_C_LIBRARY_CONCATENATE(unit_testing_result_, __LINE__)) { \
+			(void) PRINT_FUNCTION(SAFER_C_LIBRARY_CONCATENATE(unit_testing_lhs_var_, __LINE__), SAFER_C_LIBRARY_CONCATENATE(unit_testing_rhs_var_, __LINE__)); \
 		} \
 	} while (false)
 
@@ -282,9 +286,10 @@ static testing_library_data_type testing_library_data = {
 
 #define PRINT_TEST_STATISTICS(list_of_tests) \
 	do { \
-		const testing_library_test_statistics_type stats = testing_library_determine_test_statistics( \
+		const testing_library_test_statistics_type SAFER_C_LIBRARY_CONCATENATE(unit_testing_stats_, __LINE__) = \
+			testing_library_determine_test_statistics( \
 			(const testing_library_test_type * const *)&list_of_tests[0], SIZEOF_ARRAY(list_of_tests)); \
-		testing_library_print_test_statistics(&stats); \
+		testing_library_print_test_statistics(&SAFER_C_LIBRARY_CONCATENATE(unit_testing_stats_, __LINE__)); \
 	} while (false)
 
 /* for comparison of signed integers */
