@@ -18,7 +18,6 @@ set_target_properties(
 )
 target_include_directories(
 	unit_testing PRIVATE
-	"${CMAKE_CURRENT_SOURCE_DIR}"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../includes"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../terminal_text_color"
 )
@@ -40,12 +39,10 @@ set_target_properties(
 )
 target_include_directories(
 	unit_testing_example PRIVATE
-	"${CMAKE_CURRENT_SOURCE_DIR}"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../includes"
 )
 target_link_libraries(
 	unit_testing_example
-	terminal_text_color
 	unit_testing
 )
 add_test(
