@@ -3,6 +3,7 @@
 #endif
 
 #include "alternative_operators.h"
+#include "Boolean_type.h"
 #include "inline_or_static.h"
 #include "iterator_type.h"
 #include "unit_testing.h"
@@ -10,6 +11,9 @@
 
 #include <stddef.h>
 #include <stdio.h>
+
+define_iterator_type(int, int);
+define_iterator_type(const int, const_int);
 
 TEST(foreach_iterator_test_1, "Modifying an array and accessing its elements")
 {
@@ -33,20 +37,36 @@ TEST(foreach_iterator_test_1, "Modifying an array and accessing its elements")
 		++count;
 		++index;
 	}
+
+	foreach_iterator(iter, begin, begin) {
+		ASSERT(false);
+	}
+
+	foreach_iterator(iter, end, end) {
+		ASSERT(false);
+	}
 }
 
 TEST(foreach_iterator_test_2, "Accessing the elements of a constant array in forward direction")
 {
 	size_t index = 0U;
 	const int array[5] = {1, 2, 3, 4, 5};
-	iterator_type(const int) iter = iterator_init();
-	iterator_type(const int) const begin = iterator_begin(array);
-	iterator_type(const int) const end = iterator_end(array, sizeof_array(array));
+	iterator_type(const_int) iter = iterator_init();
+	iterator_type(const_int) const begin = iterator_begin(array);
+	iterator_type(const_int) const end = iterator_end(array, sizeof_array(array));
 
 	foreach_iterator(iter, begin, end) {
 		ASSERT_INT_EQUAL(iterator_deref(iter), array[index]);
 		printf("Index %d: %d\n", (int) index, iterator_deref(iter));
 		++index;
+	}
+
+	foreach_iterator(iter, begin, begin) {
+		ASSERT(false);
+	}
+
+	foreach_iterator(iter, end, end) {
+		ASSERT(false);
 	}
 }
 
@@ -70,21 +90,37 @@ TEST(foreach_iterator_in_reverse_test_1, "Modifying an array and accessing its e
 		ASSERT_INT_EQUAL(iterator_deref(iter), array[index]);
 		printf("Index %d: %d\n", (int) index, iterator_deref(iter));
 	}
+
+	foreach_iterator_in_reverse(iter, begin, begin) {
+		ASSERT(false);
+	}
+
+	foreach_iterator_in_reverse(iter, end, end) {
+		ASSERT(false);
+	}
 }
 
 TEST(foreach_iterator_in_reverse_test_2, "Accessing the elements of a constant array in reverse")
 {
 	size_t index = 0U;
 	const int array[5] = {1, 2, 3, 4, 5};
-	iterator_type(const int) iter = iterator_init();
-	iterator_type(const int) const begin = iterator_begin(array);
-	iterator_type(const int) const end = iterator_end(array, sizeof_array(array));
+	iterator_type(const_int) iter = iterator_init();
+	iterator_type(const_int) const begin = iterator_begin(array);
+	iterator_type(const_int) const end = iterator_end(array, sizeof_array(array));
 
 	index = sizeof_array(array);
 	foreach_iterator_in_reverse(iter, begin, end) {
 		--index;
 		ASSERT_INT_EQUAL(iterator_deref(iter), array[index]);
 		printf("Index %d: %d\n", (int) index, iterator_deref(iter));
+	}
+
+	foreach_iterator_in_reverse(iter, begin, begin) {
+		ASSERT(false);
+	}
+
+	foreach_iterator_in_reverse(iter, end, end) {
+		ASSERT(false);
 	}
 }
 
@@ -123,14 +159,6 @@ INLINE_OR_STATIC bool int_greater_than(int lhs, int rhs) {
 	return (lhs > rhs);
 }
 
-INLINE_OR_STATIC bool int_greater_than_or_equal(int lhs, int rhs) {
-	return (lhs >= rhs);
-}
-
-INLINE_OR_STATIC bool int_less_than_or_equal(int lhs, int rhs) {
-	return (lhs <= rhs);
-}
-
 INLINE_OR_STATIC bool int_less_than(int lhs, int rhs) {
 	return (lhs < rhs);
 }
@@ -153,6 +181,8 @@ ITERATOR_TYPE_DEFINE_COMMON_FUNCTIONS(const int, const_int)
 ITERATOR_TYPE_DEFINE_SUM_FUNCTION(int, int)
 ITERATOR_TYPE_DEFINE_REVERSE_FUNCTION(int, int)
 ITERATOR_TYPE_DEFINE_SORT_FUNCTION(int, int)
+
+define_iterator_type(const double, const_double);
 ITERATOR_TYPE_DEFINE_COMMON_FUNCTIONS(const double, const_double)
 
 /* Test: empty range */
@@ -266,12 +296,12 @@ TEST(iterator_func_find_with_and_count_with, "find_with and count_with variants"
 	const int integers[] = {-3, -2, -1, 0, 1, 2, 3};
 	const double numbers[] = {1.0, -0.0, 0.0, 2.0};
 
-	iterator_type(const int) int_iter = iterator_init();
-	iterator_type(const int) const int_first = iterator_begin(integers);
-	iterator_type(const int) const int_one_past_last = iterator_end(integers, sizeof_array(integers));
-	iterator_type(const double) iter = iterator_init();
-	iterator_type(const double) const first = iterator_begin(numbers);
-	iterator_type(const double) const one_past_last = iterator_end(numbers, sizeof_array(numbers));
+	iterator_type(const_int) int_iter = iterator_init();
+	iterator_type(const_int) const int_first = iterator_begin(integers);
+	iterator_type(const_int) const int_one_past_last = iterator_end(integers, sizeof_array(integers));
+	iterator_type(const_double) iter = iterator_init();
+	iterator_type(const_double) const first = iterator_begin(numbers);
+	iterator_type(const_double) const one_past_last = iterator_end(numbers, sizeof_array(numbers));
 
 	int_iter = find_with(const_int)(int_first, int_one_past_last, 0, int_less_than);
 	ASSERT_PTRDIFF_EQUAL((ptrdiff_t)(int_iter - int_first), 0);
@@ -381,17 +411,17 @@ TEST(iterator_func_sort, "sort")
 	int d[] = {1, 0};
 	int e[] = {0, 1};
 
-	sort(int)(iterator_begin(dummy), iterator_end(dummy, 0), int_less_than_or_equal);
+	sort(int)(iterator_begin(dummy), iterator_end(dummy, 0), int_less_than);
 	ASSERT_INT_EQUAL(dummy[0], 0);
-	sort(int)(iterator_begin(dummy), iterator_end(dummy, 0), int_greater_than_or_equal);
+	sort(int)(iterator_begin(dummy), iterator_end(dummy, 0), int_greater_than);
 	ASSERT_INT_EQUAL(dummy[0], 0);
 
-	sort(int)(iterator_begin(single_element_array), iterator_end(single_element_array, sizeof_array(single_element_array)), int_less_than_or_equal);
+	sort(int)(iterator_begin(single_element_array), iterator_end(single_element_array, sizeof_array(single_element_array)), int_less_than);
 	ASSERT_INT_EQUAL(single_element_array[0], 1);
-	sort(int)(iterator_begin(single_element_array), iterator_end(single_element_array, sizeof_array(single_element_array)), int_greater_than_or_equal);
+	sort(int)(iterator_begin(single_element_array), iterator_end(single_element_array, sizeof_array(single_element_array)), int_greater_than);
 	ASSERT_INT_EQUAL(single_element_array[0], 1);
 
-	sort(int)(iterator_begin(a), iterator_end(a, sizeof_array(a)), int_less_than_or_equal);
+	sort(int)(iterator_begin(a), iterator_end(a, sizeof_array(a)), int_less_than);
 	ASSERT_INT_EQUAL(a[0], -3);
 	ASSERT_INT_EQUAL(a[1], -2);
 	ASSERT_INT_EQUAL(a[2], -1);
@@ -400,7 +430,7 @@ TEST(iterator_func_sort, "sort")
 	ASSERT_INT_EQUAL(a[5],  2);
 	ASSERT_INT_EQUAL(a[6],  3);
 
-	sort(int)(iterator_begin(a), iterator_end(a, sizeof_array(a)), int_greater_than_or_equal);
+	sort(int)(iterator_begin(a), iterator_end(a, sizeof_array(a)), int_greater_than);
 	ASSERT_INT_EQUAL(a[0],  3);
 	ASSERT_INT_EQUAL(a[1],  2);
 	ASSERT_INT_EQUAL(a[2],  1);
@@ -409,25 +439,25 @@ TEST(iterator_func_sort, "sort")
 	ASSERT_INT_EQUAL(a[5], -2);
 	ASSERT_INT_EQUAL(a[6], -3);
 
-	sort(int)(iterator_begin(b), iterator_end(b, sizeof_array(b)), int_less_than_or_equal);
+	sort(int)(iterator_begin(b), iterator_end(b, sizeof_array(b)), int_less_than);
 	ASSERT_INT_EQUAL(b[0], -2);
 	ASSERT_INT_EQUAL(b[1], -1);
 	ASSERT_INT_EQUAL(b[2],  0);
 	ASSERT_INT_EQUAL(b[3],  4);
 	ASSERT_INT_EQUAL(b[4],  5);
 
-	sort(int)(iterator_begin(c), iterator_end(c, sizeof_array(c)), int_greater_than_or_equal);
+	sort(int)(iterator_begin(c), iterator_end(c, sizeof_array(c)), int_greater_than);
 	ASSERT_INT_EQUAL(c[0],  5);
 	ASSERT_INT_EQUAL(c[1],  4);
 	ASSERT_INT_EQUAL(c[2],  0);
 	ASSERT_INT_EQUAL(c[3], -1);
 	ASSERT_INT_EQUAL(c[4], -2);
 
-	sort(int)(iterator_begin(d), iterator_end(d, sizeof_array(d)), int_less_than_or_equal);
+	sort(int)(iterator_begin(d), iterator_end(d, sizeof_array(d)), int_less_than);
 	ASSERT_INT_EQUAL(d[0], 0);
 	ASSERT_INT_EQUAL(d[1], 1);
 
-	sort(int)(iterator_begin(e), iterator_end(e, sizeof_array(e)), int_greater_than_or_equal);
+	sort(int)(iterator_begin(e), iterator_end(e, sizeof_array(e)), int_greater_than);
 	ASSERT_INT_EQUAL(e[0], 1);
 	ASSERT_INT_EQUAL(e[1], 0);
 }

@@ -36,18 +36,17 @@ typedef struct int_to_string_settings_type {
 } int_to_string_settings_type;
 
 static int_to_string_settings_type
-int_to_string_options_to_settings(int_to_string_option_type options)
+int_to_string_options_to_settings(uint32_t options)
 {
 	STATIC_ASSERT(sizeof(uint32_t) >= sizeof(int_to_string_option_type), "The size of uint32_t shall be at least the size of enum type.");
-	const uint32_t bit_pattern = (uint32_t) options;
 	int_to_string_settings_type settings = {false};
-	settings.use_uppercase = (bit_pattern & 0x1U) == (uint32_t) int_to_string_option_uppercase;
-	settings.add_prefix = (bit_pattern & 0x2U) == (uint32_t) int_to_string_option_add_prefix;
-	settings.add_plus_sign = (bit_pattern & 0x4U) == (uint32_t) int_to_string_option_add_plus_sign;
+	settings.use_uppercase = (options & 0x1U) == (uint32_t) int_to_string_option_uppercase;
+	settings.add_prefix = (options & 0x2U) == (uint32_t) int_to_string_option_add_prefix;
+	settings.add_plus_sign = (options & 0x4U) == (uint32_t) int_to_string_option_add_plus_sign;
 	return settings;
 }
 
-i32string_type i32_to_i32string(int32_t value, int base, int_to_string_option_type options)
+i32string_type i32_to_i32string(int32_t value, int32_t base, uint32_t options)
 {
 	int32_t absolute_value = 0, offset = 0, carry = 0;
 	size_t index = 0U, length = 0U;
@@ -126,7 +125,7 @@ i32string_type i32_to_i32string(int32_t value, int base, int_to_string_option_ty
 	return string;
 }
 
-u32string_type u32_to_u32string(uint32_t value, int base, int_to_string_option_type options)
+u32string_type u32_to_u32string(uint32_t value, int32_t base, uint32_t options)
 {
 	uint32_t value_ = value;
 	size_t index = 0U, length = 0U;
@@ -179,7 +178,7 @@ u32string_type u32_to_u32string(uint32_t value, int base, int_to_string_option_t
 	return string;
 }
 
-i64string_type i64_to_i64string(int64_t value, int base, int_to_string_option_type options)
+i64string_type i64_to_i64string(int64_t value, int32_t base, uint32_t options)
 {
 	int64_t absolute_value = 0, offset = 0, carry = 0;
 	size_t index = 0U, length = 0U;
@@ -258,7 +257,7 @@ i64string_type i64_to_i64string(int64_t value, int base, int_to_string_option_ty
 	return string;
 }
 
-u64string_type u64_to_u64string(uint64_t value, int base, int_to_string_option_type options)
+u64string_type u64_to_u64string(uint64_t value, int32_t base, uint32_t options)
 {
 	uint64_t value_ = value;
 	size_t index = 0U, length = 0U;
