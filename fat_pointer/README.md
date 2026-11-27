@@ -27,6 +27,8 @@ This enables bounds checking, range validation, and safer element access while m
 
 ```c
 #include "fat_pointer.h"
+#include "sizeof_array.h"
+#include <stdio.h>
 
 int main(void) {
     int buffer[100] = {0};
@@ -45,13 +47,13 @@ int main(void) {
     fat_pointer_element(int, ptr, 0) = 42;
 
     /* Add more elements */
-    fat_pointer_append_elements(int, ptr, new_values, 3);
+    fat_pointer_append_elements(int, ptr, new_values, sizeof_array(new_values));
 
     /* Query information */
     printf("Size: %zu\n", fat_pointer_size(ptr));
     printf("Capacity: %zu\n", fat_pointer_capacity(ptr));
 
-    /* Clean up */
+    /* Clean up (optional) */
     fat_pointer_destroy(ptr);
 
     return 0;
@@ -100,6 +102,9 @@ the error, the file name and line number of the caller, two additional values (`
 documented in `fat_pointer.h`) and the `user_data` of the interface.
 
 ```c
+#include "fat_pointer.h"
+#include <stdio.h>
+
 typedef struct my_context_type {
     int number_of_errors;
 } my_context_type;
@@ -108,7 +113,7 @@ static void my_error_reporter(const fat_pointer_debug_info_type *info) {
     my_context_type *context = (my_context_type*) info->user_data;
     context->number_of_errors++;
     fprintf(stderr, "Error in %s at line %d: %d\n",
-            info->file_name, info->line_number, (int) info->error);
+        info->file_name, info->line_number, (int) info->error);
 }
 
 int main(void) {
@@ -122,8 +127,10 @@ int main(void) {
     fat_pointer_type(int) fatptr = fat_pointer_create_with_interface(
         int, buffer, sizeof_array(buffer), 0U, iface
     );
+
     /* ... use the fat pointer ... */
-    fat_pointer_destroy(fatptr);
+
+    fat_pointer_destroy(fatptr); /* optional */
     return 0;
 }
 ```
@@ -159,6 +166,7 @@ An interface with this handler is used in the same way as above (`iface.exceptio
 ```c
 #include "fat_pointer.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 int main(void) {
@@ -189,7 +197,7 @@ int main(void) {
     printf("\n");
 
     /* Clean up */
-    fat_pointer_destroy(fatptr);
+    fat_pointer_destroy(fatptr); /* safer, fat pointer is invalidated */
     free(buffer);
 
     return 0;
@@ -204,6 +212,7 @@ int main(void) {
 #include "fat_pointer.h"
 #include "sizeof_array.h"
 #include <stdio.h>
+#include <string.h>
 
 int main(void) {
     /* read-only strings */
@@ -266,7 +275,7 @@ int main(void) {
         printf("%d: %s\n", p->id, p->name);
     }
 
-    fat_pointer_destroy(roster);
+    fat_pointer_destroy(roster); /* optional */
     return 0;
 }
 ```
@@ -299,7 +308,7 @@ int main(void) {
         }
     }
     
-    fat_pointer_destroy(fatptr);
+    fat_pointer_destroy(fatptr); /* optional */
     return 0;
 }
 ```

@@ -71,3 +71,45 @@ target_link_libraries(
 	simple_tokenizer
 	safer_integer
 )
+
+add_executable(
+	find_substring
+	"${CMAKE_CURRENT_SOURCE_DIR}/find_substring.c"
+)
+set_target_properties(
+	find_substring PROPERTIES
+	C_STANDARD ${PROGRAM_C_STANDARD}
+	C_STANDARD_REQUIRED YES
+	C_EXTENSIONS NO
+)
+target_include_directories(
+	find_substring PRIVATE
+	"${CMAKE_CURRENT_SOURCE_DIR}/../dynamic_array"
+	"${CMAKE_CURRENT_SOURCE_DIR}/../includes"
+)
+target_link_libraries(
+	find_substring
+	dynamic_array
+)
+
+add_executable(
+	program_parameters
+	"${CMAKE_CURRENT_SOURCE_DIR}/program_parameters.c"
+)
+set_target_properties(
+	program_parameters PROPERTIES
+	C_STANDARD ${PROGRAM_C_STANDARD}
+	C_STANDARD_REQUIRED YES
+	C_EXTENSIONS NO
+)
+target_include_directories(
+	program_parameters PRIVATE
+	"${CMAKE_CURRENT_SOURCE_DIR}/../conversions"
+	"${CMAKE_CURRENT_SOURCE_DIR}/../dynamic_array"
+	"${CMAKE_CURRENT_SOURCE_DIR}/../includes"
+)
+target_link_libraries(
+	program_parameters
+	conversions
+	dynamic_array
+)

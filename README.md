@@ -6,31 +6,32 @@ This repository contains a collection of portable C application programming inte
 
 ## Motivation and Details
 
-The standard library of the C programming language provides some APIs to access operating system (OS) resources and input/output (I/O) devices.
+The standard library of the C programming language provides some portable APIs to access operating system (OS) resources and input/output (I/O) devices.
 However, the C standard library does not provide many high level abstractions which are available in other programming languages.
-There are no standard generic containers such as linked lists, dynamic arrays and dynamic strings.
+There are no standard generic containers such as dynamic arrays, dynamic strings and linked-lists.
 
 As a result, many C programmers usually develop their own high level abstractions that they need for their applications,
 while some programmers may rely only on the features provided by the standard library and mix low level details and business logic in their application code.
-Due to the lack of generic programming support and the lack of RAII , it is not possible to implement truly generic data structures in C.
+Due to the lack of generic programming support, it is almost impossible to implement truly generic data structures in C.
+Since the C language does not support scope-bound resource management or resource acquistion is initialization (RAII), users of C container libraries must still manually release container resources.
 
 Despite the limitations, programmers have emulated generic containers in C using different ways.
-The use of preprocessor macros is a common technique because C does not have a template system for generic programming.
-All the data structures and data handling logic are fully coded in a header file.
+The use of preprocessor macros is a common technique because C does not support a template system for generic programming.
+All the data structures and data handling logic are usually fully defined in a header file as preprocessor macros.
 The code can be inlined by the compiler more easily, but debugging is more difficult because the code is part of the preprocessor macros.
 Another approach is to represent a heap-allocated contiguous memory block as a void pointer, but doing so means the type information is lost.
 
 The dynamic arrays, dynamic strings and fat pointers in this library rely on a combination of the two approaches.
-The core data structures contain a void pointer each, and their data handling logic is in separate source files instead of header files.
+Each core data structure contain a void pointer, and its data handling logic is implemented in separate source files instead of header files.
 Function macros are provided to allow element size and debugging information to be passed to the actual functions.
 The C language contains a lot of undefined behavior and it is easy to invoke undefined behavior.
-Something as simple as an integer operation can easily trigger undefined behavior, e.g. signed integer overflow, if we are not careful enough.
+If we are not careful enough, something as simple as an integer operation can easily trigger undefined behavior, e.g. signed integer overflow.
 Both C and C++ have the same integer operation issues and their standard libraries do not address the undefined behavior associated with integer operations.
-This library contains a safer integer API to allow safer integer operations in C and C++ applications.
+This library also contains a safer integer API to allow safer integer operations in C and C++ applications.
 
-This library also contains some other APIs which make user-mode application development easier in C.
+There are some other APIs which make user-mode application development easier in the library.
 Some other popular libraries contain more useful features than this library, so this library is not meant to replace or compete with those libraries.
-The author's main purpose is to share alternative approaches to implement data containers and safer APIs.
+The author's main purpose is to share alternative approaches to designing and implementing data containers and safer C APIs.
 Certain APIs are implemented using basic functional programming techniques and value semantics.
 The library focuses on correctness, ease of use, portability and testability, but not on performance optimization.
 Hence, it is generally meant for user-mode applications and not for resource-constrained systems.
@@ -53,9 +54,10 @@ Hence, it is generally meant for user-mode applications and not for resource-con
 - **Simple tokenizer**  
   A tokenizer module for splitting text into simple tokens.
 - **Timer API**  
-  A portable timer API which emphasizes value semantics and has no dependency on the system clock.
+  A portable timer API which emphasizes value semantics and has no dependency on the system clock.  
+  A tick count API which hides operating system (OS) details is also available.
 - **Input/Output (IO)**  
-  Input/output APIs which hide operating system (OS) details.
+  Input/output APIs which hide OS details.
 - **Terminal text color**  
   API for configuring the color of text on the terminal.
 - **Unit testing**  
@@ -88,10 +90,13 @@ Hence, it is generally meant for user-mode applications and not for resource-con
    ```
    cmake -S . -B build
    ```
+   Depending on your toolchain, you may have to specify additional parameters for the command.
 5. Run the generated build to compile all library modules and programs.
    ```
-   cmake --build ./build -j 10
+   cmake --build build
    ```
+   To speed up compilation, please specify `-j <number of parallel jobs>` after the command,
+   where the value of `<number of parallel jobs>` is an integer greater than 1.
 
 ## License
 

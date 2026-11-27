@@ -137,10 +137,10 @@ typedef struct string_to_i32_result_type {
 #### Core Functions
 
 ```c
-i32string_type i32_to_i32string(int32_t value, int base, int_to_string_option_type options);
-u32string_type u32_to_u32string(uint32_t value, int base, int_to_string_option_type options);
-i64string_type i64_to_i64string(int64_t value, int base, int_to_string_option_type options);
-u64string_type u64_to_u64string(uint64_t value, int base, int_to_string_option_type options);
+i32string_type i32_to_i32string(int32_t value, int32_t base, uint32_t options);
+u32string_type u32_to_u32string(uint32_t value, int32_t base, uint32_t options);
+i64string_type i64_to_i64string(int64_t value, int32_t base, uint32_t options);
+u64string_type u64_to_u64string(uint64_t value, int32_t base, uint32_t options);
 ```
 
 **Parameters:**
@@ -188,7 +188,7 @@ i32string_type base10_i32_to_i32string(int32_t value);
 i32string_type base16_i32_to_i32string(int32_t value);                      // lowercase, no prefix
 i32string_type base16_i32_to_i32string_in_uppercase(int32_t value);         // uppercase, no prefix
 i32string_type base16_i32_to_i32string_with_prefix(int32_t value);          // lowercase with 0x
-i32string_type base16_i32_to_i32string_with_prefix_in_uppercase(int32_t value); // uppercase with 0x
+i32string_type base16_i32_to_i32string_with_prefix_in_uppercase(int32_t value); // uppercase with 0X
 // Similar for u32, i64, u64
 ```
 
@@ -215,7 +215,7 @@ string_to_u64_result_type string_to_u64(const char *string, size_t length, int b
 **Preconditions:**
 - `string` must be non-NULL (checked at runtime).
 - `length` must be > 0 (checked at runtime).
-- `base` must be in [2, 36] (checked at runtime).
+- `base` must be in \[2, 36\] (checked at runtime).
 
 **Postconditions:**
 - If `error == string_to_int_error_none`, `value` contains the parsed integer.
@@ -468,7 +468,7 @@ int main(void) {
 
 ### Integer-to-String
 
-- **Bases 2-36**: Any base outside this range results in undefined behavior (use asserts to verify).
+- **Bases 2-36**: Any base outside this range will trigger an assertion failure in a debug build or will be clamped to either end in a release build.
 - **Negative Numbers**: Sign is always included for signed types; prefix applies after sign.
 - **Zero**: Represented as `"0"` (never empty, never negative).
 

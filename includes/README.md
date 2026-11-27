@@ -48,7 +48,7 @@ Defines a macro to abstract between `inline` and `static` based on language stan
 
 ### `iterator_type.h`
 
-Defines an iterator type and preprocessor macros which encapsulate pointer semantics in C code.
+Allows users to define iterator types and use preprocessor macros which encapsulate pointer semantics in C code.
 
 ### `macro_alignof.h`
 

@@ -198,8 +198,96 @@ timer = timer_update(timer, 5000);  // Jump to 5 seconds
 
 - **Platforms**: Linux, Unix, Windows, embedded, real-time systems
 - **Compiler**: C89 or later
-- **Dependencies**: Standard C only and APIs in this repository
+- **Dependencies**: C standard library and APIs in this repository
 - **64-bit timer API**: Available if 64-bit integers are supported
+
+## Tick Count API
+
+The tick count API provides an operating-system-specific counter for measuring elapsed time.
+A raw tick count is not a wall-clock timestamp and should not be interpreted on its own.
+Take two readings and convert their difference using the counter frequency.
+
+```c
+#include "tick_count.h"
+
+static void do_work(void) {
+    /* work to be done */
+}
+
+int main(void) {
+    int64_t start = 0;
+    int64_t end = 0;
+    int64_t frequency = 0;
+    int64_t elapsed_us = 0;
+
+    start = tick_count_now();
+    do_work(); /* Work to measure */
+    end = tick_count_now();
+    frequency = tick_count_per_second();
+    elapsed_us = tick_count_difference_in_microseconds(start, end, frequency);
+    return 0;
+}
+```
+
+The API also provides conversion helpers for milliseconds and seconds.
+Results are integer counts of the requested unit.
+
+### Configuration and error reporting
+
+The `*_with_config` functions accept a `tick_count_config_type`.
+Its optional `user_data` is passed to the configured error handler,
+and `integer_overflow_checks_enabled` controls checks on the API's arithmetic operations.
+
+```c
+static void report_tick_count_error(const tick_count_error_info_type *error_info)
+{
+    /* Handle or log error_info->error and its diagnostic fields. */
+}
+
+static void do_work(void) {
+    /* work to be done */
+}
+
+int main(void) {
+    tick_count_config_type config = {0};
+    tick_count_interval_type interval = {0};
+    int64_t start = 0, end = 0, elapsed_ms = 0;
+
+    config.error_handler = report_tick_count_error;
+    config.integer_overflow_checks_enabled = true;
+
+    start = tick_count_now_with_config(config);
+    do_work(); /* Work to measure */
+    end = tick_count_now_with_config(config);
+
+    interval.frequency = tick_count_per_second_with_config(config);
+    interval.start_count = start;
+    interval.end_count = end;
+    elapsed_ms = tick_count_difference_in_milliseconds_with_config(config, interval);
+    return 0;
+}
+```
+
+The error handler receives a `tick_count_error_info_type`, including the error code, source file and line, an OS-specific `internal_error` where applicable, and additional diagnostic values in `info_1` and `info_2`.
+If no handler is configured, errors are not reported to the caller.
+A returned integer alone does not indicate whether an error occurred.
+
+### Tick count API reference
+
+| Function | Purpose |
+|----------|---------|
+| `tick_count_now()` | Read the current platform-specific counter |
+| `tick_count_per_second()` | Get the counter frequency in ticks per second |
+| `tick_count_difference_in_microseconds(start, end, frequency)` | Convert a count difference to microseconds |
+| `tick_count_difference_in_milliseconds(start, end, frequency)` | Convert a count difference to milliseconds |
+| `tick_count_difference_in_seconds(start, end, frequency)` | Convert a count difference to seconds |
+| `tick_count_now_with_config(config)` | Read the counter with configured error handling |
+| `tick_count_per_second_with_config(config)` | Get the frequency with configured error handling |
+| `tick_count_difference_in_*_with_config(config, interval)` | Convert an interval with configured error handling |
+
+On Windows, the implementation uses the performance counter.
+On POSIX systems, it uses `CLOCK_MONOTONIC` when available and otherwise falls back to `CLOCK_REALTIME`.
+That fallback can be affected by system clock adjustments. Use this API for measuring intervals, not for calendar or wall-clock time.
 
 ## License
 

@@ -66,7 +66,6 @@ The Safer Integer API offers:
 - **Clipping behavior**: On overflow/underflow, results saturate to min/max.
 - **Support for safe division**: The quotient and the remainder are returned as part of the result. Division by zero and `INT_MIN / -1` are detected.
 - **Short macros** (e.g., `siadd`, `simul`, `sidiv`, etc.) for concise, readable code with built-in assertions for safe casting from larger operand types to smaller operand types.
-- **No abort/fail-fast**: errors are reported as an error member in the returned struct, no explicit error handler.
 - **Portability**: Works on C89/C90 and newer C standards; no dependency on compiler intrinsics.
 
 ## API Usage
