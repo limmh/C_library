@@ -34,7 +34,7 @@ target_link_libraries(
 )
 add_test(
 	NAME integer_to_string_tests
-	COMMAND $<TARGET_FILE:integer_to_string_tests>
+	COMMAND integer_to_string_tests
 )
 set_tests_properties(
 	integer_to_string_tests
@@ -68,7 +68,7 @@ target_link_libraries(
 )
 add_test(
 	NAME string_to_integer_tests
-	COMMAND $<TARGET_FILE:string_to_integer_tests>
+	COMMAND string_to_integer_tests
 )
 set_tests_properties(
 	string_to_integer_tests

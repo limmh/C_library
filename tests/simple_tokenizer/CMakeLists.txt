@@ -26,7 +26,7 @@ target_link_libraries(
 )
 add_test(
 	NAME simple_tokenizer_tests
-	COMMAND $<TARGET_FILE:simple_tokenizer_tests>
+	COMMAND simple_tokenizer_tests
 )
 set_tests_properties(
 	simple_tokenizer_tests

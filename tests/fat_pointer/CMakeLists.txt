@@ -34,7 +34,7 @@ target_link_libraries(
 )
 add_test(
 	NAME fat_pointer_tests
-	COMMAND $<TARGET_FILE:fat_pointer_tests>
+	COMMAND fat_pointer_tests
 )
 set_tests_properties(
 	fat_pointer_tests
@@ -67,7 +67,7 @@ target_link_libraries(
 )
 add_test(
 	NAME fat_pointer_tests_c99
-	COMMAND $<TARGET_FILE:fat_pointer_tests_c99>
+	COMMAND fat_pointer_tests_c99
 )
 set_tests_properties(
 	fat_pointer_tests_c99

@@ -34,7 +34,7 @@ target_link_libraries(
 )
 add_test(
 	NAME dynamic_array_tests
-	COMMAND $<TARGET_FILE:dynamic_array_tests>
+	COMMAND dynamic_array_tests
 )
 set_tests_properties(
 	dynamic_array_tests
@@ -74,7 +74,7 @@ target_link_libraries(
 )
 add_test(
 	NAME dynamic_array_tests_no_realloc
-	COMMAND $<TARGET_FILE:dynamic_array_tests_no_realloc>
+	COMMAND dynamic_array_tests_no_realloc
 )
 set_tests_properties(
 	dynamic_array_tests_no_realloc
@@ -113,7 +113,7 @@ target_link_libraries(
 )
 add_test(
 	NAME dynamic_array_tests_debug
-	COMMAND $<TARGET_FILE:dynamic_array_tests_debug>
+	COMMAND dynamic_array_tests_debug
 )
 set_tests_properties(
 	dynamic_array_tests_debug
@@ -153,7 +153,7 @@ target_link_libraries(
 )
 add_test(
 	NAME dynamic_array_tests_no_realloc_debug
-	COMMAND $<TARGET_FILE:dynamic_array_tests_no_realloc_debug>
+	COMMAND dynamic_array_tests_no_realloc_debug
 )
 set_tests_properties(
 	dynamic_array_tests_no_realloc_debug
@@ -192,7 +192,7 @@ target_link_libraries(
 )
 add_test(
 	NAME dynamic_array_tests_unsafe
-	COMMAND $<TARGET_FILE:dynamic_array_tests_unsafe>
+	COMMAND dynamic_array_tests_unsafe
 )
 set_tests_properties(
 	dynamic_array_tests_unsafe
@@ -232,7 +232,7 @@ target_link_libraries(
 )
 add_test(
 	NAME dynamic_array_tests_no_realloc_unsafe
-	COMMAND $<TARGET_FILE:dynamic_array_tests_no_realloc_unsafe>
+	COMMAND dynamic_array_tests_no_realloc_unsafe
 )
 set_tests_properties(
 	dynamic_array_tests_no_realloc_unsafe
@@ -266,7 +266,7 @@ target_link_libraries(
 )
 add_test(
 	NAME static_pool_tests
-	COMMAND $<TARGET_FILE:static_pool_tests>
+	COMMAND static_pool_tests
 )
 set_tests_properties(
 	static_pool_tests

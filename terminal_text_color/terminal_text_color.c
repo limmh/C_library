@@ -38,7 +38,7 @@ static void POSIX_terminal_text_color_set(terminal_color_code_type text_color_co
 #else
 
 #include "Boolean_type.h"
-#include <Windows.h>
+#include <windows.h>
 
 #define TEXT_COLOR_FLAGS (FOREGROUND_INTENSITY | FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE)
 

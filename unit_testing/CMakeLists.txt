@@ -47,7 +47,7 @@ target_link_libraries(
 )
 add_test(
 	NAME unit_testing_example
-	COMMAND $<TARGET_FILE:unit_testing_example>
+	COMMAND unit_testing_example
 )
 set_tests_properties(
 	unit_testing_example

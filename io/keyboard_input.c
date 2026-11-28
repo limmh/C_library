@@ -13,7 +13,7 @@
 #include <unistd.h>
 #else
 #include <conio.h>
-#include <Windows.h>
+#include <windows.h>
 #endif
 
 keyboard_input_result_type keyboard_input_from_terminal(void)

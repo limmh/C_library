@@ -33,7 +33,7 @@ target_link_libraries(
 )
 add_test(
 	NAME timer_tests
-	COMMAND $<TARGET_FILE:timer_tests>
+	COMMAND timer_tests
 )
 set_tests_properties(
 	timer_tests
@@ -66,7 +66,7 @@ target_link_libraries(
 )
 add_test(
 	NAME tick_count_tests
-	COMMAND $<TARGET_FILE:tick_count_tests>
+	COMMAND tick_count_tests
 )
 set_tests_properties(
 	tick_count_tests

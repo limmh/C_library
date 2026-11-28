@@ -29,7 +29,7 @@ target_link_libraries(
 )
 add_test(
 	NAME string_reference_tests
-	COMMAND $<TARGET_FILE:string_reference_tests>
+	COMMAND string_reference_tests
 )
 set_tests_properties(
 	string_reference_tests
@@ -60,7 +60,7 @@ target_link_libraries(
 )
 add_test(
 	NAME iterator_tests
-	COMMAND $<TARGET_FILE:iterator_tests>
+	COMMAND iterator_tests
 )
 set_tests_properties(
 	iterator_tests
@@ -95,7 +95,7 @@ target_link_libraries(
 )
 add_test(
 	NAME iterator_tests_ndebug
-	COMMAND $<TARGET_FILE:iterator_tests_ndebug>
+	COMMAND iterator_tests_ndebug
 )
 set_tests_properties(
 	iterator_tests_ndebug
@@ -126,7 +126,7 @@ target_link_libraries(
 )
 add_test(
 	NAME min_and_max_tests
-	COMMAND $<TARGET_FILE:min_and_max_tests>
+	COMMAND min_and_max_tests
 )
 set_tests_properties(
 	min_and_max_tests
@@ -157,7 +157,7 @@ target_link_libraries(
 )
 add_test(
 	NAME fixed_width_integer_types_tests
-	COMMAND $<TARGET_FILE:fixed_width_integer_types_tests>
+	COMMAND fixed_width_integer_types_tests
 )
 set_tests_properties(
 	fixed_width_integer_types_tests
@@ -188,7 +188,7 @@ target_link_libraries(
 )
 add_test(
 	NAME fixed_width_integer_types_tests_c89
-	COMMAND $<TARGET_FILE:fixed_width_integer_types_tests_c89>
+	COMMAND fixed_width_integer_types_tests_c89
 )
 set_tests_properties(
 	fixed_width_integer_types_tests_c89
@@ -219,7 +219,7 @@ target_link_libraries(
 )
 add_test(
 	NAME fixed_width_integer_types_tests_c99
-	COMMAND $<TARGET_FILE:fixed_width_integer_types_tests_c99>
+	COMMAND fixed_width_integer_types_tests_c99
 )
 set_tests_properties(
 	fixed_width_integer_types_tests_c99

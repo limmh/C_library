@@ -7,7 +7,7 @@
 #include <time.h>
 #include <unistd.h>
 #else
-#include <Windows.h>
+#include <windows.h>
 #endif
 
 void sleep_sec(unsigned int time_in_seconds)

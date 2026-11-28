@@ -23,7 +23,7 @@
 #endif
 
 #else
-#include <Windows.h>
+#include <windows.h>
 #endif
 
 #define PREVIOUS_LINE (__LINE__ - 1)
