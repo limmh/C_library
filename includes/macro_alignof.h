@@ -18,11 +18,19 @@
 
 #else
 
-#if !(defined(_MSC_VER) && defined(__cplusplus))
 #include <stddef.h>
+
+#if ! defined(__cplusplus)
 #define ALIGNOF(TYPE) offsetof(struct {char ch; TYPE data;}, data)
 #else
-#define ALIGNOF(TYPE) __alignof(TYPE)
+namespace safer_c_library {
+template<typename T>
+struct alignof_helper {
+	char ch;
+	T data;
+};
+}
+#define ALIGNOF(TYPE) offsetof(safer_c_library::alignof_helper<TYPE>, data)
 #endif
 
 #endif

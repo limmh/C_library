@@ -12,8 +12,8 @@ There are no standard generic containers such as dynamic arrays, dynamic strings
 
 As a result, many C programmers usually develop their own high level abstractions that they need for their applications,
 while some programmers may rely only on the features provided by the standard library and mix low level details and business logic in their application code.
-Due to the lack of generic programming support, it is almost impossible to implement truly generic data structures in C.
-Since the C language does not support scope-bound resource management or resource acquistion is initialization (RAII), users of C container libraries must still manually release container resources.
+Due to the lack of generic programming support, it is difficult to implement truly generic data structures in C.
+Since the C language does not support scope-bound resource management or resource acquisition is initialization (RAII), users of C container libraries must still manually release container resources.
 
 Despite the limitations, programmers have emulated generic containers in C using different ways.
 The use of preprocessor macros is a common technique because C does not support a template system for generic programming.
@@ -22,7 +22,7 @@ The code can be inlined by the compiler more easily, but debugging is more diffi
 Another approach is to represent a heap-allocated contiguous memory block as a void pointer, but doing so means the type information is lost.
 
 The dynamic arrays, dynamic strings and fat pointers in this library rely on a combination of the two approaches.
-Each core data structure contain a void pointer, and its data handling logic is implemented in separate source files instead of header files.
+Each core data structure contains a void pointer, and its data handling logic is implemented in separate source files instead of header files.
 Function macros are provided to allow element size and debugging information to be passed to the actual functions.
 The C language contains a lot of undefined behavior and it is easy to invoke undefined behavior.
 If we are not careful enough, something as simple as an integer operation can easily trigger undefined behavior, e.g. signed integer overflow.
@@ -74,7 +74,7 @@ Hence, it is generally meant for user-mode applications and not for resource-con
 
 1. Clone the repository.
    ```
-   git clone https://www.github.com/limmh/C_library.git
+   git clone https://github.com/limmh/C_library.git
    ```
 2. Make sure a recent version of CMake is installed.
 3. In the local repository folder, create a new folder, e.g. build.

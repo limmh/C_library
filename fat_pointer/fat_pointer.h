@@ -591,7 +591,7 @@ fat_pointer_resize_(
 /**
  * @brief Obtains the interface used by a fat pointer
  * @param [in] fatptr Opaque fat pointer (MUST NOT be NULL)
- * @return const dynamic_array_interface_type* Pointer to the interface
+ * @return const fat_pointer_interface_type* Pointer to the interface
  */
 const fat_pointer_interface_type* fat_pointer_get_interface(const fat_pointer_type_* fatptr);
 
