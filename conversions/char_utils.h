@@ -26,7 +26,7 @@ INLINE_OR_STATIC bool character_is_lowercase_alphabet(char ch)
 /** @brief Checks whether an ASCII character is a white space or new line */
 INLINE_OR_STATIC bool character_is_whitespace(char ch)
 {
-	return (ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n');
+	return (ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n' || ch == '\f' || ch == '\v');
 }
 
 /** @brief Checks whether an ASCII character is a hexadecimal digit (0 to 9, A to F or a to z) */

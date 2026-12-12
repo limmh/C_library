@@ -77,15 +77,23 @@ int_string_info_type string_to_int_get_string_info(const char *string, size_t le
 
 	for (; index < length; ++index) {
 		const char ch = string[index];
+
 		switch (state) {
 		case string_parsing_state_start:
 		case string_parsing_state_leading_whitespaces: /* fall through intended */
 			assert(ch != '\0');
 			if (ch == '-' or ch == '+') {
 				state = string_parsing_state_sign;
-				info.integer_is_negative = ch == '-';
-			} else if (ch == '0' and index + 1U < length) {
-				state = string_parsing_state_prefix;
+				info.integer_is_negative = (ch == '-');
+			} else if (ch == '0') {
+				const size_t next_index = index + 1U;
+				if (next_index == length) {
+					state = string_parsing_state_digits;
+					info.contains_valid_integer = true;
+					info.end_index = info.start_index = index;
+				} else {
+					state = string_parsing_state_prefix;
+				}
 			} else if (not character_is_valid_digit(ch)) {
 				state = string_parsing_state_invalid_character;
 				info.error = string_to_int_error_invalid_character;
@@ -99,12 +107,20 @@ int_string_info_type string_to_int_get_string_info(const char *string, size_t le
 				info.error = string_to_int_error_digit_not_supported_by_base;
 			}
 			break;
+
 		case string_parsing_state_sign:
 			if (ch == '\0') {
 				should_terminate_early = true;
 				info.error = string_to_int_error_incomplete_string;
-			} else if (ch == '0' and index + 1U < length) {
-				state = string_parsing_state_prefix;
+			} else if (ch == '0') {
+				const size_t next_index = index + 1U;
+				if (next_index == length) {
+					state = string_parsing_state_digits;
+					info.contains_valid_integer = true;
+					info.end_index = info.start_index = index;
+				} else {
+					state = string_parsing_state_prefix;
+				}
 			} else if (character_is_whitespace(ch)) {
 				state = string_parsing_state_whitespace_after_sign;
 				info.error = string_to_int_error_whitespace_after_sign;
@@ -123,11 +139,18 @@ int_string_info_type string_to_int_get_string_info(const char *string, size_t le
 				info.error = string_to_int_error_digit_not_supported_by_base;
 			}
 			break;
+
 		case string_parsing_state_prefix:
-			assert(index > 0U);
+			assert(index > 0U and string[index - 1U] ==  '0');
 			if (ch == '\0') {
+				info.contains_valid_integer = true;
+				info.end_index = info.start_index = (index - 1U);
+				state = string_parsing_state_digits;
 				should_terminate_early = true;
-				info.error = string_to_int_error_incomplete_string;
+			} else if (character_is_whitespace(ch)) {
+				info.contains_valid_integer = true;
+				info.end_index = info.start_index = (index - 1U);
+				state = string_parsing_state_trailing_whitespaces;
 			} else if (base == 2) {
 				if (character_is_binary_digit(ch)) {
 					state = string_parsing_state_digits;
@@ -135,10 +158,22 @@ int_string_info_type string_to_int_get_string_info(const char *string, size_t le
 					info.contains_valid_integer = true;
 					info.end_index = info.start_index = index;
 				} else if (ch == 'B' or ch == 'b') {
-					state = string_parsing_state_digits;
-					info.contains_valid_integer = (index + 1U < length) and digit_is_supported_by_base(string[index + 1U], base);
-					info.start_index = (index + 1U < length) ? (index + 1U) : index;
-					info.end_index = info.start_index;
+					const size_t next_index = index + 1U;
+					if (next_index < length) {
+						const char next_char = string[next_index];
+						if (next_char == '\0' or character_is_whitespace(next_char)) {
+							should_terminate_early = true;
+						} else if (not character_is_valid_digit(next_char)) {
+							state = string_parsing_state_invalid_character;
+							info.error = string_to_int_error_invalid_character;
+						} else if (digit_is_supported_by_base(next_char, base)) {
+							state = string_parsing_state_digits;
+							info.contains_valid_integer = true;
+						} else {
+							state = string_parsing_state_digit_not_supported_by_base;
+							info.error = string_to_int_error_digit_not_supported_by_base;
+						}
+					}
 				} else {
 					state = string_parsing_state_invalid_prefix;
 					info.error = string_to_int_error_invalid_prefix;
@@ -150,10 +185,22 @@ int_string_info_type string_to_int_get_string_info(const char *string, size_t le
 					info.contains_valid_integer = true;
 					info.end_index = info.start_index = index;
 				} else if (ch == 'X' or ch == 'x') {
-					state = string_parsing_state_digits;
-					info.contains_valid_integer = (index + 1U < length) and digit_is_supported_by_base(string[index + 1U], base);
-					info.start_index = (index + 1U < length) ? (index + 1U) : index;
-					info.end_index = info.start_index;
+					const size_t next_index = index + 1U;
+					if (next_index < length) {
+						const char next_char = string[next_index];
+						if (next_char == '\0' or character_is_whitespace(next_char)) {
+							should_terminate_early = true;
+						} else if (not character_is_valid_digit(next_char)) {
+							state = string_parsing_state_invalid_character;
+							info.error = string_to_int_error_invalid_character;
+						} else if (digit_is_supported_by_base(next_char, base)) {
+							state = string_parsing_state_digits;
+							info.contains_valid_integer = true;
+						} else {
+							state = string_parsing_state_digit_not_supported_by_base;
+							info.error = string_to_int_error_digit_not_supported_by_base;
+						}
+					}
 				} else {
 					state = string_parsing_state_invalid_prefix;
 					info.error = string_to_int_error_invalid_prefix;
@@ -171,6 +218,7 @@ int_string_info_type string_to_int_get_string_info(const char *string, size_t le
 				info.error = string_to_int_error_digit_not_supported_by_base;
 			}
 			break;
+
 		case string_parsing_state_digits:
 			if (ch == '\0') {
 				should_terminate_early = true;
@@ -191,6 +239,7 @@ int_string_info_type string_to_int_get_string_info(const char *string, size_t le
 				info.error = string_to_int_error_digit_not_supported_by_base;
 			}
 			break;
+
 		case string_parsing_state_trailing_whitespaces:
 			if (ch == '\0') {
 				should_terminate_early = true;
@@ -199,6 +248,7 @@ int_string_info_type string_to_int_get_string_info(const char *string, size_t le
 				info.error = string_to_int_error_invalid_trailing_character;
 			}
 			break;
+
 		default:
 			break;
 		}
@@ -206,6 +256,10 @@ int_string_info_type string_to_int_get_string_info(const char *string, size_t le
 		if (should_terminate_early or info.error != string_to_int_error_none) {
 			break;
 		}
+	}
+
+	if (state == string_parsing_state_sign or state == string_parsing_state_prefix) {
+		info.error = string_to_int_error_incomplete_string;
 	}
 
 	assert(info.string == string);

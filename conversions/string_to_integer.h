@@ -127,7 +127,7 @@ string_to_u64_result_type string_to_u64(const char *string, size_t length, int b
  * @brief Converts a u64string to a 64-bit unsigned integer
  * @param [in] p_u64string Pointer to an instance of u64string_type (MUST NOT be NULL)
  * @param [in] base Number base (minimum: 2, maximum: 36)
- * @return string_to_i64_result_type
+ * @return string_to_u64_result_type
  */
 string_to_u64_result_type u64string_to_u64_(const u64string_type *p_u64string, int base);
 
@@ -135,7 +135,7 @@ string_to_u64_result_type u64string_to_u64_(const u64string_type *p_u64string, i
  * @brief Macro to convert a u64string to a 64-bit unsigned integer
  * @param [in] u64string An instance of u64string_type (NOT a pointer)
  * @param [in] base Number base (minimum: 2, maximum: 36)
- * @return string_to_i64_result_type
+ * @return string_to_u64_result_type
  */
 #define u64string_to_u64(u64string, base) u64string_to_u64_(&(u64string), base)
 

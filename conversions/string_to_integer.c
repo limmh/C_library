@@ -100,12 +100,7 @@ string_to_i32_result_type string_to_i32(const char *string, size_t length, int b
 {
 	string_to_i32_result_type result = {0};
 	int_string_info_type info = string_to_int_get_string_info(string, length, base);
-
-	if (info.error == string_to_int_error_none and not info.contains_valid_integer) {
-		result.error = string_to_int_error_incomplete_string;
-	} else {
-		result.error = info.error;
-	}
+	result.error = info.error;
 
 	if (info.contains_valid_integer) {
 		size_t index = 0U;
@@ -174,12 +169,7 @@ string_to_u32_result_type string_to_u32(const char *string, size_t length, int b
 {
 	string_to_u32_result_type result = {0};
 	int_string_info_type info = string_to_int_get_string_info(string, length, base);
-
-	if (info.error == string_to_int_error_none and not info.contains_valid_integer) {
-		result.error = string_to_int_error_incomplete_string;
-	} else {
-		result.error = info.error;
-	}
+	result.error = info.error;
 
 	if (info.contains_valid_integer) {
 		size_t index = 0U;
@@ -227,12 +217,7 @@ string_to_i64_result_type string_to_i64(const char *string, size_t length, int b
 {
 	string_to_i64_result_type result = {0};
 	int_string_info_type info = string_to_int_get_string_info(string, length, base);
-
-	if (info.error == string_to_int_error_none and not info.contains_valid_integer) {
-		result.error = string_to_int_error_incomplete_string;
-	} else {
-		result.error = info.error;
-	}
+	result.error = info.error;
 
 	if (info.contains_valid_integer) {
 		size_t index = 0U;
@@ -300,12 +285,7 @@ string_to_u64_result_type string_to_u64(const char *string, size_t length, int b
 {
 	string_to_u64_result_type result = {0};
 	int_string_info_type info = string_to_int_get_string_info(string, length, base);
-
-	if (info.error == string_to_int_error_none and not info.contains_valid_integer) {
-		result.error = string_to_int_error_incomplete_string;
-	} else {
-		result.error = info.error;
-	}
+	result.error = info.error;
 
 	if (info.contains_valid_integer) {
 		size_t index = 0U;

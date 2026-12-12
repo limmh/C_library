@@ -1,5 +1,7 @@
 #define SAFER_C_LIBRARY_STATIC_ASSERT_HAS_SHORT_MACRO
+#include "sizeof_array.h"
 #include "string_to_integer.h"
+#include "string_info_type.h"
 #include "static_assert.h"
 #include "unit_testing.h"
 #include <string.h>
@@ -798,7 +800,7 @@ TEST(string_to_i32_base12, "Parse 'ab8' in base 12 to int32 (10*144 + 11*12 + 8 
 	ASSERT_INT32_EQUAL(result.value, 1580);
 }
 
-TEST(string_to_i32_base35, "Parse 'xy' in base 35 to int32 (33*35 + 34 = 1225)")
+TEST(string_to_i32_base35, "Parse 'xy' in base 35 to int32 (33*35 + 34 = 1189)")
 {
 	string_to_i32_result_type result = string_to_i32("xy", 2, 35);
 	ASSERT_EQUAL(result.error, string_to_int_error_none);
@@ -810,6 +812,406 @@ TEST(string_to_i32_base36, "Parse 'zz' in base 36 to int32 (35*36 + 35 = 1295)")
 	string_to_i32_result_type result = string_to_i32("zz", 2, 36);
 	ASSERT_EQUAL(result.error, string_to_int_error_none);
 	ASSERT_INT32_EQUAL(result.value, 1295);
+}
+
+/* ============================================================================
+ * Additional overflow cases in non-decimal bases
+ * ============================================================================ */
+
+TEST(string_to_i32_base2_boundaries_and_overflow, "Parse int32 binary boundaries and overflow")
+{
+	string_to_i32_result_type result = string_to_i32("1111111111111111111111111111111", 31U, 2);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT32_EQUAL(result.value, INT32_MAX);
+
+	result = string_to_i32("-10000000000000000000000000000000", 33U, 2);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT32_EQUAL(result.value, INT32_MIN);
+
+	result = string_to_i32("10000000000000000000000000000000", 32U, 2);
+	ASSERT_EQUAL(result.error, string_to_int_error_value_greater_than_maximum_signed_value);
+
+	result = string_to_i32("-10000000000000000000000000000001", 33U, 2);
+	ASSERT_EQUAL(result.error, string_to_int_error_value_smaller_than_minimum_signed_value);
+}
+
+TEST(string_to_u32_base2_overflow, "Detect uint32 overflow in base 2")
+{
+	string_to_u32_result_type result = string_to_u32(
+		"100000000000000000000000000000000",
+		33U,
+		2
+	);
+	ASSERT_EQUAL(result.error, string_to_int_error_value_greater_than_maximum_unsigned_value);
+}
+
+TEST(string_to_u32_base16_overflow, "Detect uint32 overflow in base 16")
+{
+	string_to_u32_result_type result = string_to_u32("100000000", 9U, 16);
+	ASSERT_EQUAL(result.error, string_to_int_error_value_greater_than_maximum_unsigned_value);
+}
+
+TEST(string_to_i64_base2_boundaries_and_overflow, "Parse int64 binary boundaries and overflow")
+{
+	string_to_i64_result_type result = string_to_i64(
+		"111111111111111111111111111111111111111111111111111111111111111",
+		63U,
+		2
+	);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT64_EQUAL(result.value, INT64_MAX);
+
+	result = string_to_i64(
+		"-1000000000000000000000000000000000000000000000000000000000000000",
+		65U,
+		2
+	);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT64_EQUAL(result.value, INT64_MIN);
+
+	result = string_to_i64(
+		"1000000000000000000000000000000000000000000000000000000000000000",
+		64U,
+		2
+	);
+	ASSERT_EQUAL(result.error, string_to_int_error_value_greater_than_maximum_signed_value);
+}
+
+TEST(string_to_u64_base16_overflow, "Detect uint64 overflow in base 16")
+{
+	string_to_u64_result_type result = string_to_u64("10000000000000000", 17U, 16);
+	ASSERT_EQUAL(result.error, string_to_int_error_value_greater_than_maximum_unsigned_value);
+}
+
+TEST(string_to_u64_base2_overflow, "Detect uint64 overflow in base 2")
+{
+	string_to_u64_result_type result = string_to_u64(
+		"10000000000000000000000000000000000000000000000000000000000000000",
+		65U,
+		2
+	);
+	ASSERT_EQUAL(result.error, string_to_int_error_value_greater_than_maximum_unsigned_value);
+}
+
+/* ============================================================================
+ * Additional input-length and whitespace cases
+ * ============================================================================ */
+
+TEST(string_to_i32_non_null_terminated_input, "Parse a valid digit sequence without a NUL terminator")
+{
+	const char input[2] = {'4', '2'};
+	string_to_i32_result_type result = string_to_i32(input, sizeof_array(input), 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT32_EQUAL(result.value, 42);
+}
+
+TEST(string_to_i32_input_length_excludes_trailing_character, "Do not parse bytes beyond the supplied length")
+{
+	const char input[] = {'1', '2', '3', 'x'};
+	string_to_i32_result_type result = string_to_i32(input, 3U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT32_EQUAL(result.value, 123);
+}
+
+TEST(string_to_i32_zero_with_trailing_whitespace, "Accept zero followed by trailing whitespace")
+{
+	string_to_i32_result_type result = string_to_i32("0 ", 2U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT32_EQUAL(result.value, 0);
+
+	result = string_to_i32("0\t", 2U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT32_EQUAL(result.value, 0);
+}
+
+TEST(string_to_i32_zero_sign_and_leading_zero_variants, "Parse signed and repeated zero values")
+{
+	string_to_i32_result_type result = string_to_i32("00", 2U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT32_EQUAL(result.value, 0);
+
+	result = string_to_i32("-0", 2U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT32_EQUAL(result.value, 0);
+
+	result = string_to_i32("+0", 2U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT32_EQUAL(result.value, 0);
+
+	result = string_to_i32("-0x0", 4U, 16);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT32_EQUAL(result.value, 0);
+
+	result = string_to_i32("-0b0", 4U, 2);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT32_EQUAL(result.value, 0);
+}
+
+TEST(string_to_i32_whitespace_characters, "Accept common ASCII whitespace around a number")
+{
+	string_to_i32_result_type result = string_to_i32("\r12\r", 4U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT32_EQUAL(result.value, 12);
+
+	result = string_to_i32("\n12\n", 4U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT32_EQUAL(result.value, 12);
+
+	result = string_to_i32("\v12\v", 4U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT32_EQUAL(result.value, 12);
+
+	result = string_to_i32("\f12\f", 4U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT32_EQUAL(result.value, 12);
+}
+
+TEST(string_to_i32_signed_prefixed_input_with_whitespace, "Parse whitespace and sign around a radix prefix")
+{
+	string_to_i32_result_type result = string_to_i32("  +0x2a  ", 9U, 16);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT32_EQUAL(result.value, 42);
+
+	result = string_to_i32("  -0b101  ", 10U, 2);
+	ASSERT_EQUAL(result.error, string_to_int_error_none);
+	ASSERT_INT32_EQUAL(result.value, -5);
+}
+
+TEST(string_to_i32_malformed_prefix_variants, "Reject incomplete or malformed radix prefixes")
+{
+	string_to_i32_result_type result = string_to_i32("0x", 2U, 16);
+	ASSERT_EQUAL(result.error, string_to_int_error_incomplete_string);
+
+	result = string_to_i32("0b", 2U, 2);
+	ASSERT_EQUAL(result.error, string_to_int_error_incomplete_string);
+
+	result = string_to_i32("0x ", 3U, 16);
+	ASSERT_EQUAL(result.error, string_to_int_error_incomplete_string);
+
+	result = string_to_i32("0b2", 3U, 2);
+	ASSERT_EQUAL(result.error, string_to_int_error_digit_not_supported_by_base);
+
+	result = string_to_i32("0xg", 3U, 16);
+	ASSERT_EQUAL(result.error, string_to_int_error_digit_not_supported_by_base);
+}
+
+TEST(string_to_i32_whitespace_after_prefix, "Reject whitespace between a radix prefix and its digits")
+{
+	string_to_i32_result_type result = string_to_i32("0x 1", 4U, 16);
+	ASSERT_EQUAL(result.error, string_to_int_error_incomplete_string);
+
+	result = string_to_i32("0b 1", 4U, 2);
+	ASSERT_EQUAL(result.error, string_to_int_error_incomplete_string);
+}
+
+/* ============================================================================
+ * Error behavior for each conversion width and signedness
+ * ============================================================================ */
+
+TEST(string_to_u32_error_cases, "Report invalid uint32 input and base errors")
+{
+	string_to_u32_result_type result = string_to_u32(NULL, 0U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_null_string);
+
+	result = string_to_u32("1", 0U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_zero_length);
+
+	result = string_to_u32("", 1U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_empty_string);
+
+	result = string_to_u32(" ", 1U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_only_whitespaces);
+
+	result = string_to_u32("1", 1U, 1);
+	ASSERT_EQUAL(result.error, string_to_int_error_invalid_base);
+
+	result = string_to_u32("1", 1U, 37);
+	ASSERT_EQUAL(result.error, string_to_int_error_unsupported_base);
+
+	result = string_to_u32("g", 1U, 16);
+	ASSERT_EQUAL(result.error, string_to_int_error_digit_not_supported_by_base);
+
+	result = string_to_u32("!", 1U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_invalid_character);
+
+	result = string_to_u32("0q1", 3U, 16);
+	ASSERT_EQUAL(result.error, string_to_int_error_invalid_prefix);
+
+	result = string_to_u32("1x", 2U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_digit_not_supported_by_base);
+
+	result = string_to_u32("1!", 2U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_invalid_trailing_character);
+
+	result = string_to_u32("- 1", 3U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_whitespace_after_sign);
+
+	result = string_to_u32("+", 1U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_incomplete_string);
+
+	result = string_to_u32("0x", 2U, 16);
+	ASSERT_EQUAL(result.error, string_to_int_error_incomplete_string);
+}
+
+TEST(string_to_i64_error_cases, "Report invalid int64 input and base errors")
+{
+	string_to_i64_result_type result = string_to_i64(NULL, 0U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_null_string);
+
+	result = string_to_i64("1", 0U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_zero_length);
+
+	result = string_to_i64("", 1U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_empty_string);
+
+	result = string_to_i64("\t ", 2U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_only_whitespaces);
+
+	result = string_to_i64("1", 1U, 1);
+	ASSERT_EQUAL(result.error, string_to_int_error_invalid_base);
+
+	result = string_to_i64("1", 1U, 37);
+	ASSERT_EQUAL(result.error, string_to_int_error_unsupported_base);
+
+	result = string_to_i64("z", 1U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_digit_not_supported_by_base);
+
+	result = string_to_i64("!", 1U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_invalid_character);
+
+	result = string_to_i64("0q", 2U, 16);
+	ASSERT_EQUAL(result.error, string_to_int_error_invalid_prefix);
+
+	result = string_to_i64("1x", 2U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_digit_not_supported_by_base);
+
+	result = string_to_i64("1!", 2U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_invalid_trailing_character);
+
+	result = string_to_i64("- 1", 3U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_whitespace_after_sign);
+
+	result = string_to_i64("-", 1U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_incomplete_string);
+
+	result = string_to_i64("0b", 2U, 2);
+	ASSERT_EQUAL(result.error, string_to_int_error_incomplete_string);
+}
+
+TEST(string_to_u64_error_cases, "Report invalid uint64 input and base errors")
+{
+	string_to_u64_result_type result = string_to_u64(NULL, 0U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_null_string);
+
+	result = string_to_u64("1", 0U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_zero_length);
+
+	result = string_to_u64("", 1U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_empty_string);
+
+	result = string_to_u64("\r\n", 2U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_only_whitespaces);
+
+	result = string_to_u64("1", 1U, 1);
+	ASSERT_EQUAL(result.error, string_to_int_error_invalid_base);
+
+	result = string_to_u64("1", 1U, 37);
+	ASSERT_EQUAL(result.error, string_to_int_error_unsupported_base);
+
+	result = string_to_u64("g", 1U, 16);
+	ASSERT_EQUAL(result.error, string_to_int_error_digit_not_supported_by_base);
+
+	result = string_to_u64("!", 1U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_invalid_character);
+
+	result = string_to_u64("0q1", 3U, 16);
+	ASSERT_EQUAL(result.error, string_to_int_error_invalid_prefix);
+
+	result = string_to_u64("1x", 2U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_digit_not_supported_by_base);
+
+	result = string_to_u64("1!", 2U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_invalid_trailing_character);
+
+	result = string_to_u64("- 1", 3U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_whitespace_after_sign);
+
+	result = string_to_u64("+", 1U, 10);
+	ASSERT_EQUAL(result.error, string_to_int_error_incomplete_string);
+
+	result = string_to_u64("0x", 2U, 16);
+	ASSERT_EQUAL(result.error, string_to_int_error_incomplete_string);
+}
+
+TEST(string_to_unsigned_negative_variants, "Reject negative values when parsing unsigned integers")
+{
+	string_to_u32_result_type result32 = string_to_u32("-0", 2U, 10);
+	ASSERT_EQUAL(result32.error, string_to_int_error_value_smaller_than_minimum_unsigned_value);
+
+	result32 = string_to_u32("-123", 4U, 10);
+	ASSERT_EQUAL(result32.error, string_to_int_error_value_smaller_than_minimum_unsigned_value);
+
+	result32 = string_to_u32("-0x1", 4U, 16);
+	ASSERT_EQUAL(result32.error, string_to_int_error_value_smaller_than_minimum_unsigned_value);
+
+	string_to_u64_result_type result64 = string_to_u64("-0", 2U, 10);
+	ASSERT_EQUAL(result64.error, string_to_int_error_value_smaller_than_minimum_unsigned_value);
+
+	result64 = string_to_u64("-123", 4U, 10);
+	ASSERT_EQUAL(result64.error, string_to_int_error_value_smaller_than_minimum_unsigned_value);
+
+	result64 = string_to_u64("-0x1", 4U, 16);
+	ASSERT_EQUAL(result64.error, string_to_int_error_value_smaller_than_minimum_unsigned_value);
+}
+
+/* ============================================================================
+ * Public helper API coverage
+ * ============================================================================ */
+
+TEST(string_to_int_error_message_known_and_unknown_values, "Return messages for known and unknown error codes")
+{
+	ASSERT_STRING_EQUAL(string_to_int_error_message(string_to_int_error_none), "No error.");
+	ASSERT_STRING_EQUAL(
+		string_to_int_error_message(string_to_int_error_null_string),
+		"The string is null."
+	);
+	ASSERT_STRING_EQUAL(
+		string_to_int_error_message(string_to_int_error_value_greater_than_maximum_unsigned_value),
+		"The integer value in the string is higher than the maximum of the unsigned integer."
+	);
+	ASSERT_STRING_EQUAL(string_to_int_error_message(string_to_int_error_unknown), "Unknown error.");
+}
+
+TEST(string_to_int_get_string_info_valid_input, "Return digit bounds and sign information for a valid input")
+{
+	const char *input = "-123";
+	int_string_info_type info = string_to_int_get_string_info(input, 4U, 10);
+	ASSERT(info.string == input);
+	ASSERT_SIZE_EQUAL(info.length, 4U);
+	ASSERT_SIZE_EQUAL(info.start_index, 1U);
+	ASSERT_SIZE_EQUAL(info.end_index, 3U);
+	ASSERT_INT_EQUAL(info.base, 10);
+	ASSERT_EQUAL(info.error, string_to_int_error_none);
+	ASSERT(info.contains_valid_integer);
+	ASSERT(info.integer_is_negative);
+}
+
+TEST(string_to_int_get_string_info_invalid_inputs, "Report null, empty, and invalid-base inputs")
+{
+	int_string_info_type info = string_to_int_get_string_info(NULL, 0U, 10);
+	ASSERT_EQUAL(info.error, string_to_int_error_null_string);
+
+	info = string_to_int_get_string_info("1", 0U, 10);
+	ASSERT_EQUAL(info.error, string_to_int_error_zero_length);
+
+	info = string_to_int_get_string_info("", 1U, 10);
+	ASSERT_EQUAL(info.error, string_to_int_error_empty_string);
+
+	info = string_to_int_get_string_info("1", 1U, 1);
+	ASSERT_EQUAL(info.error, string_to_int_error_invalid_base);
+
+	info = string_to_int_get_string_info("1", 1U, 37);
+	ASSERT_EQUAL(info.error, string_to_int_error_unsupported_base);
 }
 
 int main(void)
@@ -956,7 +1358,36 @@ int main(void)
 		string_to_i32_base5,
 		string_to_i32_base12,
 		string_to_i32_base35,
-		string_to_i32_base36
+		string_to_i32_base36,
+
+		/* Additional non-decimal overflow cases */
+		string_to_i32_base2_boundaries_and_overflow,
+		string_to_u32_base2_overflow,
+		string_to_u32_base16_overflow,
+		string_to_i64_base2_boundaries_and_overflow,
+		string_to_u64_base16_overflow,
+		string_to_u64_base2_overflow,
+
+		/* Additional input-length and whitespace cases */
+		string_to_i32_non_null_terminated_input,
+		string_to_i32_input_length_excludes_trailing_character,
+		string_to_i32_zero_with_trailing_whitespace,
+		string_to_i32_zero_sign_and_leading_zero_variants,
+		string_to_i32_whitespace_characters,
+		string_to_i32_signed_prefixed_input_with_whitespace,
+		string_to_i32_malformed_prefix_variants,
+		string_to_i32_whitespace_after_prefix,
+
+		/* Error cases for all conversion widths and signedness */
+		string_to_u32_error_cases,
+		string_to_i64_error_cases,
+		string_to_u64_error_cases,
+		string_to_unsigned_negative_variants,
+
+		/* Public helper API cases */
+		string_to_int_error_message_known_and_unknown_values,
+		string_to_int_get_string_info_valid_input,
+		string_to_int_get_string_info_invalid_inputs
 	};
 
 	PRINT_FILE_NAME();
